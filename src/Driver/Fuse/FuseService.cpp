@@ -923,8 +923,13 @@ namespace VeraCrypt
 				try
 				{
 					// Test for read beyond the end of the volume
-					if ((uint64) offset + size > FuseService::GetVolumeSize())
-						size = FuseService::GetVolumeSize() - offset;
+					const uint64 volumeSize = FuseService::GetVolumeSize();
+					if (offset < 0)
+						return -EINVAL;
+					if (static_cast <uint64> (offset) >= volumeSize || size == 0)
+						return 0;
+					if (size > volumeSize - offset)
+						size = volumeSize - offset;
 
 					size_t sectorSize = FuseService::GetVolumeSectorSize();
 					if (size % sectorSize != 0 || offset % sectorSize != 0)
@@ -1756,6 +1761,32 @@ namespace VeraCrypt
 		if (!MountedVolume)
 			throw NotInitialized (SRC_POS);
 
+#ifdef TC_NETBSD
+		// NetBSD can pass through sub-sector writes (e.g. mkexfatfs FAT
+		// entries). Serialize with aligned writes so neither loses updates.
+		static Mutex writeMutex;
+		ScopeLock lock (writeMutex);
+		const uint64 size = MountedVolume->GetSize();
+		if (byteOffset > size || buffer.Size() > size - byteOffset)
+			throw ParameterIncorrect (SRC_POS);
+		if (buffer.Size() == 0)
+			return;
+
+		const size_t sector = MountedVolume->GetSectorSize();
+		const size_t prefix = byteOffset % sector;
+		if (prefix || buffer.Size() % sector)
+		{
+			const uint64 start = byteOffset - prefix;
+			const uint64 length = ((static_cast <uint64> (prefix) + buffer.Size() + sector - 1) / sector) * sector;
+			if (length > size - start || length > SIZE_MAX)
+				throw ParameterIncorrect (SRC_POS);
+			SecureBuffer aligned (length);
+			MountedVolume->ReadSectors (aligned, start);
+			aligned.GetRange (prefix, buffer.Size()).CopyFrom (buffer);
+			MountedVolume->WriteSectors (aligned, start);
+			return;
+		}
+#endif
 		MountedVolume->WriteSectors (buffer, byteOffset);
 	}
 
