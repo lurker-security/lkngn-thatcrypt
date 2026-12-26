@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Exercise file containers on an otherwise idle NetBSD test host.
+
+Run as root or a user with passwordless sudo. The tests create temporary
+containers, use a free vnd, and check that mount and vnd state are restored.
+  python3 Tests/test_netbsd_containers.py --binary src/Main/veracrypt
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+PASSWORD = b"Disposable NetBSD test volume only"
+AUTH = ["--stdin", "--pim=1", "--hash=sha512", "--keyfiles="]
+SUDO = [] if os.geteuid() == 0 else ["sudo", "-n"]
+
+
+def run(*args, password=None, fail=False):
+    result = subprocess.run(args, input=password + b"\n" if password else b"",
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            timeout=120)
+    output = result.stdout.decode("utf-8", "replace")
+    if result.returncode != (1 if fail else 0):
+        raise AssertionError(f"{args} exited with {result.returncode}\n{output}")
+    return output
+
+
+def devices():
+    return (run(*SUDO, "/usr/sbin/vndconfig", "-l"),
+            sorted(line for line in run("/sbin/mount").splitlines()
+                   if ".veracrypt_aux_mnt-" in line))
+
+
+class Containers(unittest.TestCase):
+    def setUp(self):
+        self.before = devices()
+        self.work = Path(tempfile.mkdtemp(prefix="vc-netbsd-"))
+        self.volume = self.work / "volume with spaces.hc"
+        self.mnt = self.work / "mnt"
+        self.mnt.mkdir()
+        self.addCleanup(self.cleanup)
+
+    def vc(self, *args, **kwargs):
+        return run(self.binary, "--non-interactive", *args, **kwargs)
+
+    def cleanup(self):
+        # Never unmount unrelated volumes or recurse into a live filesystem.
+        if devices() != self.before:
+            listing = self.vc("--list")
+            for path in self.work.glob("*.hc"):
+                if str(path) in listing:
+                    self.vc("--unmount", path)
+        self.assertFalse(self.mnt.is_mount(), f"still mounted at {self.mnt}")
+        self.assertEqual(devices(), self.before, f"check mounts for {self.work}")
+        shutil.rmtree(self.work)
+
+    def create(self, *options):
+        self.vc("--create", self.volume, "--size=32M", "--volume-type=normal",
+                "--encryption=AES", "--random-source=/dev/urandom",
+                *AUTH, *options, password=PASSWORD)
+        self.assertEqual(devices(), self.before)
+
+    def open(self, *options, raw=False):
+        target = ["--filesystem=none"] if raw else [self.mnt]
+        self.vc("--mount", *AUTH, "--protect-hidden=no", *options,
+                self.volume, *target, password=PASSWORD)
+        listing = self.vc("--list", self.volume)
+        self.assertIn(str(self.volume), listing)
+        self.assertEqual(self.mnt.is_mount(), not raw)
+        device = re.search(r" (/dev/vnd[0-9]+[a-z]) ", listing)
+        self.assertIsNotNone(device, listing)
+        return device.group(1)
+
+    def close(self):
+        self.vc("--unmount", self.volume)
+        self.vc("--list", self.volume, fail=True)
+        self.assertFalse(self.mnt.is_mount())
+        self.assertEqual(devices(), self.before)
+
+    def round_trip(self, filesystem):
+        data = os.urandom(1 << 20)
+        device = self.open()
+        self.assertIn(f"{device} on {self.mnt} type {filesystem} ",
+                      run("/sbin/mount"))
+        path = self.mnt / "probe.bin"
+        path.write_bytes(data)
+        self.close()
+        encrypted = self.volume.read_bytes()
+        self.assertNotIn(data[:128], encrypted)
+        digest = hashlib.sha256(encrypted).digest()
+
+        self.open("--mount-options=readonly")
+        self.assertEqual(path.read_bytes(), data)
+        with self.assertRaises(OSError):
+            (self.mnt / "write").touch()
+        self.close()
+        self.assertEqual(hashlib.sha256(self.volume.read_bytes()).digest(), digest)
+
+    def check_ffs(self, version):
+        self.round_trip("ffs")
+        device = self.open("--mount-options=readonly", raw=True)
+        raw = "/dev/r" + Path(device).name
+        info = run(*SUDO, "/usr/sbin/dumpfs", "-s", raw)
+        self.assertRegex(info, rf"(?m)^format\s+FFSv{version}$")
+        run(*SUDO, "/sbin/fsck_ffs", "-fn", raw)
+        self.close()
+
+    def test_default_ffs1(self):
+        self.create()
+        self.check_ffs(1)
+
+    def test_ufs2(self):
+        self.create("--filesystem=UFS2")
+        self.check_ffs(2)
+
+
+if __name__ == "__main__":
+    if not sys.platform.startswith("netbsd"):
+        sys.exit("These integration tests require NetBSD")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, default="/usr/local/bin/veracrypt")
+    args = parser.parse_args()
+    Containers.binary = args.binary.resolve(strict=True)
+    unittest.main(argv=[sys.argv[0]], verbosity=2)
