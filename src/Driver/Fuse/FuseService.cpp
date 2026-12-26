@@ -10,6 +10,7 @@
  code distribution packages.
 */
 
+#ifndef TC_NETBSD
 #ifdef TC_OPENBSD
 # define FUSE_USE_VERSION 26
 #else
@@ -30,10 +31,11 @@
 #else
 #define VC_FUSE_FILL_DIR(filler, buf, name, st, off) filler(buf, name, st, off)
 #endif
+#include <fuse.h>
+#endif
 
 #include <errno.h>
 #include <fcntl.h>
-#include <fuse.h>
 #include <iostream>
 #include <signal.h>
 #include <sstream>
@@ -71,6 +73,7 @@
 
 namespace VeraCrypt
 {
+#ifndef TC_NETBSD
 	static const ino_t VC_FUSE_INODE_ROOT = 1;
 	static const ino_t VC_FUSE_INODE_VOLUME = 2;
 	static const ino_t VC_FUSE_INODE_CONTROL = 3;
@@ -1075,12 +1078,6 @@ namespace VeraCrypt
 
 			if (strcmp (path, FuseService::GetAuxDeviceInfoPath()) == 0)
 			{
-#ifdef TC_NETBSD
-				// Only the elevated process that configured the vnd may
-				// publish its device name.
-				if (fuse_get_context()->uid != 0)
-					return -EACCES;
-#endif
 				if (FuseService::AuxDeviceInfoReceived())
 					return -EACCES;
 
@@ -1126,27 +1123,7 @@ namespace VeraCrypt
 		return -ENOENT;
 	}
 
-#ifdef TC_NETBSD
-	// newfs -F sets the image length before formatting. A VeraCrypt image
-	// has a fixed size, so only a no-op truncate is valid.
-	static int fuse_service_truncate (const char *path, off_t size)
-	{
-		try
-		{
-			if (!FuseService::CheckAccessRights())
-				return -EACCES;
-			if (strcmp (path, FuseService::GetVolumeImagePath()) != 0)
-				return -EPERM;
-			return size >= 0 && static_cast <uint64> (size) == FuseService::GetVolumeSize() ? 0 : -EINVAL;
-		}
-		catch (...)
-		{
-			return FuseService::ExceptionToErrorCode();
-		}
-	}
-#endif
-
-#if defined (TC_LINUX) || defined (TC_NETBSD)
+#ifdef TC_LINUX
 	static int fuse_service_fsync (const char *path, int datasync, struct fuse_file_info *fi)
 	{
 		try
@@ -1176,6 +1153,7 @@ namespace VeraCrypt
 	{
 		return fuse_get_context()->uid == 0 || fuse_get_context()->uid == UserId;
 	}
+#endif // !TC_NETBSD
 
 	void FuseService::CloseMountedVolume ()
 	{
@@ -1313,6 +1291,9 @@ namespace VeraCrypt
 #endif
 
 		list <string> args;
+#ifdef TC_NETBSD
+		args.push_back (fuseMountPoint);
+#else
 		args.push_back (FuseService::GetDeviceType());
 		args.push_back (fuseMountPoint);
 
@@ -1345,6 +1326,7 @@ namespace VeraCrypt
 		args.push_back ("-o");
 		args.push_back ("use_ino");
 #endif
+#endif // TC_NETBSD
 
 		// Generate the serial before forking so the caller can reuse it if
 		// the service's control metadata cannot be read.
@@ -1839,13 +1821,13 @@ namespace VeraCrypt
 		}
 
 #ifdef TC_NETBSD
-		ServePuffs (argv[1]);
+		ServePuffs (argv[0]);
 #else
 		static fuse_operations fuse_service_oper;
 
 		fuse_service_oper.access = fuse_service_access;
 		fuse_service_oper.destroy = fuse_service_destroy;
-#if defined (TC_LINUX) || defined (TC_NETBSD)
+#ifdef TC_LINUX
 		fuse_service_oper.fsync = fuse_service_fsync;
 #endif
 		fuse_service_oper.getattr = fuse_service_getattr;
@@ -1856,9 +1838,6 @@ namespace VeraCrypt
 		fuse_service_oper.readdir = fuse_service_readdir;
 		fuse_service_oper.release = fuse_service_release;
 		fuse_service_oper.statfs = fuse_service_statfs;
-#ifdef TC_NETBSD
-		fuse_service_oper.truncate = fuse_service_truncate;
-#endif
 		fuse_service_oper.write = fuse_service_write;
 
 		// Create a new session

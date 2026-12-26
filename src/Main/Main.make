@@ -106,7 +106,9 @@ endif
 
 #------ FUSE configuration ------
 
+ifneq "$(PLATFORM)" "NetBSD"
 FUSE_LIBS = $(shell $(PKG_CONFIG) $(VC_FUSE_PACKAGE) --libs)
+endif
 
 #------ Executable ------
 

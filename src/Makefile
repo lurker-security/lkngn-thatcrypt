@@ -435,7 +435,7 @@ ifeq "$(shell uname -s)" "NetBSD"
 	APPNAME := thatcrypt
 	C_CXX_FLAGS += -DTC_UNIX -DTC_BSD -DTC_NETBSD
 	CXXFLAGS += -std=gnu++14
-	LFLAGS += -lutil -lpuffs -Wl,-R$(shell $(PKG_CONFIG) --variable=libdir fuse)
+	LFLAGS += -lutil -lpuffs
 else
 	PLATFORM := FreeBSD
 	PLATFORM_UNSUPPORTED := 1
@@ -571,11 +571,8 @@ endif
 # User must specify WITHFUSE3 (non-zero) to request fuse3. Otherwise fuse (FUSE2) is used.
 # macOS FUSE-T builds select the fuse-t pkg-config package through WITHFUSET.
 # In all cases, existence is validated and build stops if the selected package is not found.
-ifeq "$(PLATFORM)" "NetBSD"
-	# pkgsrc libfuse uses perfuse and forwards fsync. Base ReFUSE
-	# returns ENOSYS for fsync on the decrypted image.
-	VC_FUSE_PACKAGE := fuse
-else ifeq "$(PLATFORM)" "MacOSX"
+ifneq "$(PLATFORM)" "NetBSD"
+ifeq "$(PLATFORM)" "MacOSX"
 	ifneq "$(VC_OSX_FUSET)" "0"
 		VC_FUSE_PACKAGE := fuse-t
 	else
@@ -600,6 +597,7 @@ endif
 
 export VC_FUSE_PACKAGE
 export VC_FUSE_VERSION := $(shell $(PKG_CONFIG) --modversion $(VC_FUSE_PACKAGE) 2>/dev/null | cut -d. -f1)
+endif
 
 #------ Common configuration ------
 

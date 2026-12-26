@@ -16,9 +16,9 @@ OBJS :=
 OBJS += FuseService.o
 ifeq "$(PLATFORM)" "NetBSD"
 OBJS += NetBSD/PuffsLoop.o NetBSD/PuffsService.o
-endif
-
+else
 CXXFLAGS += $(shell $(PKG_CONFIG) $(VC_FUSE_PACKAGE) --cflags)
 CXXFLAGS += -DVC_FUSE_VERSION=$(VC_FUSE_VERSION)
+endif
 
 include $(BUILD_INC)/Makefile.inc
