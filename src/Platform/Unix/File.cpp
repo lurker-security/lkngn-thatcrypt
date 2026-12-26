@@ -331,6 +331,14 @@ namespace VeraCrypt
 			ModTime = statData.st_mtime;
 		}
 
+#ifdef TC_NETBSD
+		// NetBSD applies O_TRUNC before an open-time exclusive lock. Defer
+		// truncation so a competing create cannot damage a mounted container.
+		const bool lockFile = shareMode == ShareNone || shareMode == ShareRead;
+		const bool truncateAfterLock = lockFile && (sysFlags & O_TRUNC);
+		if (truncateAfterLock)
+			sysFlags &= ~O_TRUNC;
+#endif
 		FileHandle = open (string (path).c_str(), sysFlags, S_IRUSR | S_IWUSR);
 #ifdef TC_LINUX
 		if (FileHandle == -1 && (errno == EACCES || errno == EPERM) && (flags & File::AllowRequesterAccess)
@@ -349,6 +357,25 @@ namespace VeraCrypt
 		}
 #endif
 		throw_sys_sub_if (FileHandle == -1, wstring (path));
+
+#ifdef TC_NETBSD
+		if (lockFile)
+		{
+			// flock follows the open file description into the FUSE child
+			// and also covers competing opens through links to the same file.
+			struct stat st;
+			if (fstat (FileHandle, &st) == -1
+				|| (S_ISREG (st.st_mode) && flock (FileHandle, LOCK_NB | (shareMode == ShareNone ? LOCK_EX : LOCK_SH)) == -1)
+				|| (truncateAfterLock && ftruncate (FileHandle, 0) == -1))
+			{
+				const int error = errno;
+				close (FileHandle);
+				FileHandle = -1;
+				errno = error;
+				throw SystemException (SRC_POS, wstring (path));
+			}
+		}
+#endif
 
 #ifdef TC_LINUX
 		if (mode != OpenRead)
