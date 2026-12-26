@@ -122,6 +122,24 @@ Names are case insensitive. `FFSv1`, `UFSv1`, `FFSv2` and `UFSv2` also work.
   opened for writing needs hidden volume protection to avoid overwriting
   hidden data. Do not use `--quick` for that outer volume.
 
+### Mount a list of favorites
+
+Use `thatcrypt --auto-mount=favorites` to open a list of containers. The
+CLI reads `Favorite Volumes.xml` from `$XDG_CONFIG_HOME/ThatCrypt` or,
+by default, `$HOME/.config/ThatCrypt`. Set the paths to an existing
+container and mount directory. Keep passwords out of this file.
+
+```xml
+<VeraCrypt>
+  <favorites>
+    <volume slotnumber="5" mountpoint="/home/alex/vault" readonly="1" system="0">/home/alex/vault.hc</volume>
+  </favorites>
+</VeraCrypt>
+```
+
+Use `thatcrypt --list --slot=5` to inspect this volume and
+`thatcrypt --unmount --slot=5` to close just that slot.
+
 ## Operation and limits
 
 The volume service decrypts sectors on demand through a private PUFFS image.

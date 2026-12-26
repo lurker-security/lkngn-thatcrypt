@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 
 PASSWORD = b"Disposable NetBSD test volume only"
@@ -547,6 +548,35 @@ class Containers(unittest.TestCase):
         for path in paths:
             self.vc("--unmount", path)
         self.assertEqual(devices(), self.before)
+
+    def test_favorites(self):
+        if self.before[1] or self.before[0].count("not in use") < 2:
+            self.skipTest("need an idle host with two free vnd devices")
+        self.create("--filesystem=FFS1")
+        other = self.work / "other & readonly.hc"
+        target = self.work / "other mount"
+        target.mkdir()
+        shutil.copyfile(self.volume, other)
+
+        config = self.work / "config" / "ThatCrypt"
+        config.mkdir(parents=True)
+        root = ET.Element("VeraCrypt")
+        favorites = ET.SubElement(root, "favorites")
+        for slot, path, directory, ro in ((5, self.volume, self.mnt, 0), (6, other, target, 1)):
+            ET.SubElement(favorites, "volume", slotnumber=str(slot), mountpoint=str(directory),
+                          readonly=str(ro), system="0").text = str(path)
+        ET.ElementTree(root).write(config / "Favorite Volumes.xml", encoding="utf-8")
+        with patch.dict(os.environ, XDG_CONFIG_HOME=str(config.parent)):
+            self.vc("--auto-mount=favorites", *AUTH, "--protect-hidden=no", password=PASSWORD)
+        self.assertIn(str(self.volume), self.vc("--list", "--slot=5"))
+        self.assertIn(str(other), self.vc("--list", "--slot=6"))
+        self.assertTrue(self.mnt.is_mount() and target.is_mount())
+        self.assertTrue(os.statvfs(target).f_flag & os.ST_RDONLY)
+        (self.mnt / "writable").touch()
+        self.vc("--unmount", "--slot=6")
+        self.assertFalse(target.is_mount())
+        self.assertTrue(self.mnt.is_mount())
+        self.close()
 
     def test_container_alias(self):
         self.create("--filesystem=none")
