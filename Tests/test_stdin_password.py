@@ -56,8 +56,8 @@ def check_overflow_without_eof(vc, checks, work, env):
     path = work / "overflow.hc"
     read_fd, write_fd = os.pipe()
     try:
-        # This fits in a Linux pipe and exceeds the reader's raw input cap.
-        os.write(write_fd, b"x" * 4096)
+        # NetBSD's MB_LEN_MAX is 32, so the raw cap is exactly 4096.
+        os.write(write_fd, b"x" * 4097)
         with subprocess.Popen(
                 [vc, "--text", "--non-interactive", "--stdin", "--create",
                  str(path)], stdin=read_fd, stdout=subprocess.PIPE,
