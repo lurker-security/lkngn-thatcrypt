@@ -121,6 +121,19 @@ class Containers(unittest.TestCase):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
 
+    def test_fat(self):
+        self.create("--filesystem=FAT")
+        self.round_trip("msdos")
+
+    @unittest.skipUnless(Path("/usr/pkg/sbin/mkexfatfs").is_file(),
+                         "install fuse-exfat for the exFAT device test")
+    def test_exfat_device(self):
+        self.create("--filesystem=exFAT")
+        # Do not stack another PUFFS filesystem on top of VeraCrypt.
+        device = self.open("--mount-options=readonly", raw=True)
+        run(*SUDO, "/usr/pkg/sbin/exfatfsck", "-n", device)
+        self.close()
+
 
 if __name__ == "__main__":
     if not sys.platform.startswith("netbsd"):
