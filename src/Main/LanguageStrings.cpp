@@ -83,6 +83,12 @@ namespace VeraCrypt
 		XmlNode node = languageNodes.front();
 		Map["LANGUAGE_TRANSLATORS"] = wxString (node.Attributes[L"translators"]);
 		Map["CURRENT_LANGUAGE_PACK"] = wxString (node.Attributes[L"name"]);
+#ifdef TC_NETBSD
+		// The NetBSD port has no graphical token settings dialog.
+		Map["NO_PKCS11_MODULE_SPECIFIED"] = L"Specify the PKCS #11 library for your token with --token-lib=PATH.";
+		Map["PKCS11_MODULE_INIT_FAILED"] = L"Could not initialize the PKCS #11 library. Check the path supplied with --token-lib=PATH.";
+		Map["SCARD_MODULE_INIT_FAILED"] = L"Could not initialize PC/SC. Check that pcsc-lite is installed and pcscd is running.";
+#endif
 	}
 
 	LanguageStrings LangString;

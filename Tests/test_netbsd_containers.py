@@ -54,6 +54,12 @@ class Console(unittest.TestCase):
         launchers = {"xterm", "gnome-terminal", "xfce4-terminal", "xdg-open"}
         self.assertFalse(launchers.intersection(run("/usr/bin/strings", self.binary).splitlines()))
 
+    def test_token_help(self):
+        output = run(self.binary, "--non-interactive", "--list-securitytoken-keyfiles",
+                     "--token-lib=/nonexistent/thatcrypt-token.so", fail=True)
+        self.assertIn("--token-lib=", output)
+        self.assertNotIn("Settings", output)
+
 
 @unittest.skipUnless(sys.platform.startswith("netbsd"), "requires NetBSD")
 class Containers(unittest.TestCase):
