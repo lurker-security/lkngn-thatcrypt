@@ -23,7 +23,7 @@
 #include <sys/disk.h>
 #endif
 
-#ifdef TC_OPENBSD
+#if defined (TC_OPENBSD) || defined (TC_NETBSD)
 #include <sys/ioctl.h>
 #include <sys/dkio.h>
 #include <sys/disklabel.h>
@@ -136,7 +136,7 @@ namespace VeraCrypt
 			throw_sys_sub_if (ioctl (FileHandle, DKIOCGETBLOCKSIZE, &blockSize) == -1, wstring (Path));
 			return blockSize;
 
-#elif defined (TC_FREEBSD)
+#elif defined (TC_FREEBSD) || defined (TC_NETBSD)
 			u_int sectorSize;
 			throw_sys_sub_if (ioctl (FileHandle, DIOCGSECTORSIZE, &sectorSize) == -1, wstring (Path));
 			return (uint32) sectorSize;
