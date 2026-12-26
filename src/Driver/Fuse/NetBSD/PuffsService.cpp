@@ -76,10 +76,11 @@ namespace VeraCrypt
 
 		int SetAttr (puffs_usermount *mount, puffs_cookie_t cookie, const vattr *attr, const puffs_cred *cred)
 		{
-			// newfs -F sets the image length. Only an unchanged size is valid.
+			// newfs -F sets the existing length. PUFFS also sends timestamp
+			// updates with no size change before forwarding an fsync.
 			if (cookie != &Image || Access (mount, cookie, PUFFS_VWRITE, cred))
 				return EACCES;
-			return attr->va_size == Image.Size ? 0 : EINVAL;
+			return attr->va_size == static_cast <uint64> (PUFFS_VNOVAL) || attr->va_size == Image.Size ? 0 : EINVAL;
 		}
 
 		int Read (puffs_usermount *mount, puffs_cookie_t cookie, uint8_t *data, off_t offset,
