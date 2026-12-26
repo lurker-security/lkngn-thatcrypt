@@ -41,6 +41,7 @@ def devices():
                    if ".veracrypt_aux_mnt-" in line))
 
 
+@unittest.skipUnless(sys.platform.startswith("netbsd"), "requires NetBSD")
 class Console(unittest.TestCase):
     def test_console_only(self):
         self.assertIn("ThatCrypt", run(self.binary, "--version"))
@@ -54,6 +55,7 @@ class Console(unittest.TestCase):
         self.assertFalse(launchers.intersection(run("/usr/bin/strings", self.binary).splitlines()))
 
 
+@unittest.skipUnless(sys.platform.startswith("netbsd"), "requires NetBSD")
 class Containers(unittest.TestCase):
     def setUp(self):
         self.before = devices()
@@ -77,15 +79,15 @@ class Containers(unittest.TestCase):
         self.assertEqual(devices(), self.before, f"check mounts for {self.work}")
         shutil.rmtree(self.work)
 
-    def create(self, *options, size="32M"):
+    def create(self, *options, size="32M", algorithm="AES", auth=AUTH):
         self.vc("--create", self.volume, "--size=" + size, "--volume-type=normal",
-                "--encryption=AES", "--random-source=/dev/urandom",
-                *AUTH, *options, password=PASSWORD)
+                "--encryption=" + algorithm, "--random-source=/dev/urandom",
+                *auth, *options, password=PASSWORD)
         self.assertEqual(devices(), self.before)
 
-    def open(self, *options, raw=False, password=PASSWORD):
+    def open(self, *options, raw=False, password=PASSWORD, auth=AUTH):
         target = ["--filesystem=none"] if raw else [self.mnt]
-        self.vc("--mount", *AUTH, "--protect-hidden=no", *options,
+        self.vc("--mount", *auth, "--protect-hidden=no", *options,
                 self.volume, *target, password=password)
         listing = self.vc("--list", self.volume)
         self.assertIn(str(self.volume), listing)
@@ -175,6 +177,29 @@ class Containers(unittest.TestCase):
     def test_default_ffs1(self):
         self.create()
         self.check_ffs(1)
+
+    def test_algorithms(self):
+        # Share the upstream interop matrix. Exercise actual filesystem I/O
+        # and recovery from the embedded backup for every supported cascade.
+        from test_byte_order_interop import ALGORITHMS, PRFS
+        for i, algorithm in enumerate(ALGORITHMS):
+            kdf = PRFS[i % len(PRFS)]
+            filesystem = ("FFS1", "FFS2")[i % 2]
+            with self.subTest(algorithm=algorithm, kdf=kdf, filesystem=filesystem):
+                auth = ["--stdin", "--pim=1", "--hash=" + kdf, "--keyfiles="]
+                self.volume = self.work / (algorithm + ".hc")
+                self.create("--filesystem=" + filesystem, algorithm=algorithm, auth=auth)
+                self.open(auth=auth)
+                properties = self.vc("--volume-properties", self.volume)
+                self.assertIn("Encryption Algorithm: " + algorithm + "\n", properties)
+                data = os.urandom((1 << 20) + 13)
+                path = self.mnt / "payload.bin"
+                path.write_bytes(data)
+                self.close()
+                self.open("--mount-options=headerbak,ro", auth=auth)
+                self.assertEqual(path.read_bytes(), data)
+                self.close()
+                self.volume.unlink()
 
     def test_relative_executable(self):
         # Exercise sudo from a build tree before installing thatcrypt.
