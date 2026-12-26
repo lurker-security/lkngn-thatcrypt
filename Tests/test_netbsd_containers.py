@@ -115,7 +115,7 @@ class Containers(unittest.TestCase):
         self.assertNotIn(data[:128], encrypted)
         digest = hashlib.sha256(encrypted).digest()
 
-        self.open("--mount-options=readonly")
+        self.open("--mount-options=readonly", "--filesystem=auto")
         self.assertEqual(path.read_bytes(), data)
         with self.assertRaises(OSError):
             (self.mnt / "write").touch()
@@ -138,6 +138,14 @@ class Containers(unittest.TestCase):
     def test_ufs2(self):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
+
+    def test_filesystem_names(self):
+        for create, mount in (("UFSv1", "FFSv1"), ("FFSv2", "UFSv2"), ("msdos", "FAT")):
+            with self.subTest(create=create, mount=mount):
+                self.create("--filesystem=" + create)
+                self.open("--filesystem=" + mount)
+                self.close()
+                self.volume.unlink()
 
     def test_hidden_ffs2(self):
         self.create("--filesystem=none")

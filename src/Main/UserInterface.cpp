@@ -1697,16 +1697,18 @@ const FileManager fileManagers[] = {
 					" algorithms, they must be separated by a dash. For example: AES-Twofish.\n"
 					"\n"
 					"--filesystem=TYPE\n"
+#ifdef TC_NETBSD
+					" When mounting, omit this option or use 'auto' to detect the filesystem.\n"
+					" NetBSD creates FFSv1 by default (FFS, UFS, FFS1, UFS1, FFSv1 or UFSv1).\n"
+					" Use FFS2, UFS2, FFSv2 or UFSv2 to create FFSv2. Both mount as ffs.\n"
+					" FAT and msdos select FAT. exFAT creation requires pkgsrc fuse-exfat.\n"
+					" Mounting exFAT requires the optional ThatCrypt exFAT helper.\n"
+					" Use 'none' to skip formatting or to open only the decrypted device.\n"
+#else
 					" Filesystem type to mount. The TYPE argument is passed to mount(8) command\n"
 					" with option -t. Default type is 'auto'. When creating a new volume, this\n"
 					" option specifies the filesystem to be created on the new volume.\n"
 					" Filesystem type 'none' disables mounting or creating a filesystem.\n"
-#ifdef TC_NETBSD
-					" NetBSD creates FFSv1 by default (FFS, UFS, FFS1, UFS1 or FFSv1).\n"
-					" Use FFS2, UFS2 or FFSv2 to create FFSv2. Both mount as ffs.\n"
-					" FAT mounts as msdos. exFAT creation requires pkgsrc fuse-exfat.\n"
-					" Mounting exFAT requires the optional ThatCrypt exFAT helper.\n"
-					" Use --filesystem=none for access to the decrypted device alone.\n"
 #endif
 #ifdef TC_OPENBSD
 					" On OpenBSD, filesystem type 'FFS' creates a native FFS volume and\n"
