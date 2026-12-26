@@ -1351,9 +1351,9 @@ namespace VeraCrypt
 #endif
 		Process::Execute ("fuse", args, -1, &execFunctor);
 
-#ifdef TC_LINUX
-		// The service has started with its copy of the volume file. Its final close
-		// restores the timestamps of a requester-backed file; this copy is only released.
+#if defined (TC_LINUX) || defined (TC_NETBSD)
+		// The service has its own descriptor and restores timestamps at
+		// final close. Release the parent's copy without restoring them early.
 		openVolume->GetFile()->SetReleaseOnly();
 #endif
 

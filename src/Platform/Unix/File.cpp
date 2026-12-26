@@ -68,6 +68,12 @@ namespace VeraCrypt
 
 		if (!SharedHandle)
 		{
+#ifdef TC_NETBSD
+			// Restore the open inode while it is still locked. The pathname
+			// may now refer to another file. Read-only media can reject this.
+			if (mFileOpenFlags & File::PreserveTimestamps)
+				(void) futimens (FileHandle, OriginalTimes);
+#endif
 			close (FileHandle);
 			FileIsOpen = false;
 
@@ -89,6 +95,7 @@ namespace VeraCrypt
 			}
 #endif
 
+#ifndef TC_NETBSD
 			if ((mFileOpenFlags & File::PreserveTimestamps) && Path.IsFile())
 			{
 				struct utimbuf u;
@@ -106,6 +113,7 @@ namespace VeraCrypt
 #endif
 				}
 			}
+#endif
 		}
 	}
 
@@ -323,6 +331,7 @@ namespace VeraCrypt
 			throw ParameterIncorrect (SRC_POS);
 		}
 
+#ifndef TC_NETBSD
 		if ((flags & File::PreserveTimestamps) && path.IsFile())
 		{
 			struct stat statData;
@@ -330,6 +339,7 @@ namespace VeraCrypt
 			AccTime = statData.st_atime;
 			ModTime = statData.st_mtime;
 		}
+#endif
 
 #ifdef TC_NETBSD
 		// NetBSD applies O_TRUNC before an open-time exclusive lock. Defer
@@ -359,13 +369,13 @@ namespace VeraCrypt
 		throw_sys_sub_if (FileHandle == -1, wstring (path));
 
 #ifdef TC_NETBSD
-		if (lockFile)
+		if (lockFile || (flags & File::PreserveTimestamps))
 		{
-			// flock follows the open file description into the FUSE child
+			// flock follows the open file description into the PUFFS child
 			// and also covers competing opens through links to the same file.
 			struct stat st;
 			if (fstat (FileHandle, &st) == -1
-				|| (S_ISREG (st.st_mode) && flock (FileHandle, LOCK_NB | (shareMode == ShareNone ? LOCK_EX : LOCK_SH)) == -1)
+				|| (lockFile && S_ISREG (st.st_mode) && flock (FileHandle, LOCK_NB | (shareMode == ShareNone ? LOCK_EX : LOCK_SH)) == -1)
 				|| (truncateAfterLock && ftruncate (FileHandle, 0) == -1))
 			{
 				const int error = errno;
@@ -374,6 +384,13 @@ namespace VeraCrypt
 				errno = error;
 				throw SystemException (SRC_POS, wstring (path));
 			}
+			if (S_ISREG (st.st_mode))
+			{
+				OriginalTimes[0] = st.st_atim;
+				OriginalTimes[1] = st.st_mtim;
+			}
+			else
+				flags = static_cast <FileOpenFlags> (flags & ~File::PreserveTimestamps);
 		}
 #endif
 

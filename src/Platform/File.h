@@ -18,6 +18,10 @@
 #include "FilesystemPath.h"
 #include "SystemException.h"
 
+#ifdef TC_NETBSD
+#include <time.h>
+#endif
+
 #ifdef TC_LINUX
 #define TC_REQUESTER_HELPER_CMDLINE_OPTION "--requester-helper"
 #endif
@@ -62,7 +66,7 @@ namespace VeraCrypt
 #endif
 
 		File () : FileIsOpen (false), mFileOpenFlags (FlagsNone), SharedHandle (false), FileHandle (0)
-#ifndef TC_WINDOWS
+#if !defined (TC_WINDOWS) && !defined (TC_NETBSD)
 				,AccTime(0), ModTime (0)
 #endif
 #ifdef TC_LINUX
@@ -97,6 +101,8 @@ namespace VeraCrypt
 		// For copies held by processes that do not serve the volume: release the
 		// descriptor without restoring timestamps through a requester process.
 		void SetReleaseOnly () { ReleaseOnly = true; }
+#elif defined (TC_NETBSD)
+		void SetReleaseOnly () { mFileOpenFlags = static_cast <FileOpenFlags> (mFileOpenFlags & ~PreserveTimestamps); }
 #endif
 		FilePath GetPath () const;
 		uint64 Length () const;
@@ -126,8 +132,9 @@ namespace VeraCrypt
 		FilePath Path;
 		SystemFileHandleType FileHandle;
 
-#ifdef TC_WINDOWS
-#else
+#ifdef TC_NETBSD
+		struct timespec OriginalTimes[2] = {};
+#elif !defined (TC_WINDOWS)
 		time_t AccTime;
 		time_t ModTime;
 #endif

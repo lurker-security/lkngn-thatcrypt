@@ -194,6 +194,27 @@ class Containers(unittest.TestCase):
             stream.write("still mounted")
         self.close()
 
+    def test_container_timestamps(self):
+        self.create()
+        os.utime(self.volume, ns=(1670000000123456789, 1670000000987654321))
+        original = self.volume.stat()
+        self.open()
+        renamed = self.work / "renamed.hc"
+        self.volume.rename(renamed)
+        self.volume.write_bytes(b"unrelated file")
+        replacement = self.volume.stat()
+        (self.mnt / "probe").write_bytes(os.urandom(4096))
+        self.close()
+        self.assertEqual(self.volume.stat().st_mtime_ns, replacement.st_mtime_ns)
+        self.assertEqual(renamed.stat().st_mtime_ns, original.st_mtime_ns)
+        self.assertEqual(renamed.stat().st_atime_ns, original.st_atime_ns)
+
+        self.volume = renamed
+        self.open("--mount-options=timestamp")
+        (self.mnt / "probe").unlink()
+        self.close()
+        self.assertNotEqual(renamed.stat().st_mtime_ns, original.st_mtime_ns)
+
     def test_concurrent_mounts(self):
         free = self.before[0].count("not in use")
         if free < 2:
