@@ -1768,11 +1768,17 @@ const FileManager fileManagers[] = {
 					"\n"
 #endif
 					"--fs-options=OPTIONS\n"
+#ifdef TC_NETBSD
+					" Pass mount options to FFS or FAT. exFAT accepts only ro or rw.\n"
+					" ThatCrypt always applies nodev and nosuid. Use --mount-options=ro to\n"
+					" protect both the virtual disk and the filesystem against writes.\n"
+#else
 					" Filesystem mount options. The OPTIONS argument is passed to mount(8)\n"
 					" command with option -o when a filesystem on a VeraCrypt volume is mounted.\n"
 					" This option is not available on some platforms.\n"
 					" Use --mount-options=ro for device read-only protection; filesystem-only\n"
 					" ro can still allow journal recovery writes.\n"
+#endif
 					"\n"
 					"--hash=HASH\n"
 					" Use specified header key derivation algorithm when creating a new volume\n"

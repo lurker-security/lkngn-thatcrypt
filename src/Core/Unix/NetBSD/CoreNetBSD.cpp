@@ -172,7 +172,6 @@ namespace VeraCrypt
 		bool readOnly, const string &options, bool internalMountOnly) const
 	{
 		const string fs = type.empty() ? DetectFilesystem (device) : type;
-		string flags = "nodev,nosuid";
 		if (fs == "exfat")
 		{
 			if (!TrustedExfatHelper (TC_EXFAT_HELPER))
@@ -195,9 +194,14 @@ namespace VeraCrypt
 		}
 		if (fs != "ffs" && fs != "msdos")
 			throw ParameterIncorrect (SRC_POS);
-		if (!options.empty())
-			flags += "," + options;
-		CoreUnix::MountFilesystem (device, mountPoint, fs, readOnly, flags);
+
+		// NetBSD mount uses the last conflicting option. CoreUnix normally
+		// prepends ro, which would let --fs-options=rw override it.
+		string flags = options.empty() ? "" : options + ",";
+		flags += "nodev,nosuid";
+		if (readOnly)
+			flags += ",ro";
+		CoreUnix::MountFilesystem (device, mountPoint, fs, false, flags);
 	}
 
 	DevicePath CoreNetBSD::MountAuxVolumeImage (const DirectoryPath &auxMountPoint, const MountOptions &options) const

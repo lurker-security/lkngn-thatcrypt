@@ -155,7 +155,8 @@ class Containers(unittest.TestCase):
         self.assertNotIn(data[:128], encrypted)
         digest = hashlib.sha256(encrypted).digest()
 
-        self.open("--mount-options=readonly", "--filesystem=auto")
+        self.open("--mount-options=readonly", "--filesystem=auto", "--fs-options=rw")
+        self.assertTrue(os.statvfs(self.mnt).f_flag & os.ST_RDONLY)
         self.assertEqual(path.read_bytes(), data)
         with self.assertRaises(OSError):
             (self.mnt / "write").touch()
@@ -178,6 +179,18 @@ class Containers(unittest.TestCase):
     def test_ufs2(self):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
+
+    def test_read_only_mount_options(self):
+        self.create("--filesystem=FFS2")
+        before = hashlib.sha256(self.volume.read_bytes()).digest()
+        self.open("--mount-options=ro", "--fs-options=rw,noexec")
+        flags = os.statvfs(self.mnt).f_flag
+        required = os.ST_RDONLY | os.ST_NOSUID | os.ST_NODEV | os.ST_NOEXEC
+        self.assertEqual(flags & required, required)
+        with self.assertRaises(OSError):
+            (self.mnt / "write").touch()
+        self.close()
+        self.assertEqual(hashlib.sha256(self.volume.read_bytes()).digest(), before)
 
     def test_filesystem_names(self):
         for create, mount in (("UFSv1", "FFSv1"), ("FFSv2", "UFSv2"), ("msdos", "FAT")):
