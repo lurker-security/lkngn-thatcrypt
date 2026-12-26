@@ -178,6 +178,27 @@ class Containers(unittest.TestCase):
         self.create()
         self.check_ffs(1)
 
+    def test_interactive_defaults(self):
+        # Accept normal, AES, SHA-512 and FFSv1, then default PIM and no keyfile.
+        answers = b"\n\n\n\n" + PASSWORD + b"\n" + PASSWORD + b"\n\n"
+        output = run(self.binary, "--create", "--size=32M",
+                     "--random-source=/dev/urandom", self.volume, password=answers)
+        self.assertIn("FFSv1 (UFS1)", output)
+        self.assertIn("FFSv2 (UFS2)", output)
+        self.assertNotIn(PASSWORD.decode(), output)
+        self.assertEqual(devices(), self.before)
+
+        # Mount by path with the default PIM, no keyfiles or hidden volume.
+        run(self.binary, self.volume, self.mnt, password=PASSWORD + b"\n\n\n")
+        self.assertTrue(self.mnt.is_mount())
+        path = self.mnt / "message"
+        path.write_text("interactive creation")
+        self.close()
+        auth = ["--stdin", "--pim=0", "--hash=sha512", "--keyfiles="]
+        self.open("--mount-options=ro", auth=auth)
+        self.assertEqual(path.read_text(), "interactive creation")
+        self.close()
+
     def test_algorithms(self):
         # Share the upstream interop matrix. Exercise actual filesystem I/O
         # and recovery from the embedded backup for every supported cascade.
