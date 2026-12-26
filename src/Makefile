@@ -437,6 +437,8 @@ ifeq "$(shell uname -s)" "NetBSD"
 	C_CXX_FLAGS += -DTC_UNIX -DTC_BSD -DTC_NETBSD
 	CXXFLAGS += -std=gnu++14
 	LFLAGS += -lutil -lpuffs
+	# pcsc-lite loads a second library by name from the pkgsrc libdir.
+	LFLAGS += -Wl,-rpath,$(shell $(PKG_CONFIG) --variable=libdir libpcsclite)
 else
 	PLATFORM := FreeBSD
 	PLATFORM_UNSUPPORTED := 1

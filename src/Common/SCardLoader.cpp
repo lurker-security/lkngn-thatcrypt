@@ -78,6 +78,9 @@ namespace VeraCrypt
 		return winscardPath;
 #elif TC_MACOSX
 		return "/System/Library/Frameworks/PCSC.framework/PCSC";
+#elif defined(TC_NETBSD)
+		// NetBSD uses the pkgsrc library search path set at link time.
+		return "libpcsclite.so";
 #else
 		string pcscPath = "";
 		FILE* pipe = 
