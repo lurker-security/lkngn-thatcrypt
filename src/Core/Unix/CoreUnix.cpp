@@ -163,6 +163,7 @@ namespace VeraCrypt
 	static bool SamePath (const string& path1, const string& path2);
 #endif
 
+#ifndef TC_NETBSD
 	// Struct to hold terminal emulator information
 	struct TerminalInfo {
 		const char* name;
@@ -197,6 +198,7 @@ namespace VeraCrypt
 		{"st", st_args, NULL},
 		{NULL, NULL, NULL}
 	};
+#endif
 
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ == 4 && __GNUC_MINOR__ < 5
 	static bool InitializeCoreUnixProcessState ()
@@ -231,6 +233,11 @@ namespace VeraCrypt
 
 	void CoreUnix::CheckFilesystem (shared_ptr <VolumeInfo> mountedVolume, bool repair) const
 	{
+#ifdef TC_NETBSD
+		// This request comes from the GUI and runs fsck in a new window.
+		// Console users can run fsck directly on a --filesystem=none volume.
+		throw NotApplicable (SRC_POS);
+#else
 		if (!mountedVolume->MountPoint.IsEmpty())
 			DismountFilesystem (mountedVolume->MountPoint, false);
 
@@ -295,6 +302,7 @@ namespace VeraCrypt
 		}
 
 		throw TerminalNotFound();
+#endif
 	}
 
 	void CoreUnix::DismountFilesystem (const DirectoryPath &mountPoint, bool force) const

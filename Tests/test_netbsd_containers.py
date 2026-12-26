@@ -41,6 +41,19 @@ def devices():
                    if ".veracrypt_aux_mnt-" in line))
 
 
+class Console(unittest.TestCase):
+    def test_console_only(self):
+        self.assertIn("ThatCrypt", run(self.binary, "--version"))
+        self.assertIn("thatcrypt --create", run(self.binary, "--help"))
+        for option in ("--explore", "--background-task"):
+            run(self.binary, option, "--version", fail=True)
+        libraries = run("/usr/bin/ldd", self.binary)
+        self.assertNotRegex(libraries, r"-l(?:X11|gtk|wx_gtk|fuse|refuse|perfuse)")
+        # Standalone launcher names used by the graphical filesystem checker.
+        launchers = {"xterm", "gnome-terminal", "xfce4-terminal", "xdg-open"}
+        self.assertFalse(launchers.intersection(run("/usr/bin/strings", self.binary).splitlines()))
+
+
 class Containers(unittest.TestCase):
     def setUp(self):
         self.before = devices()
@@ -254,5 +267,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default="/usr/local/bin/thatcrypt")
     args = parser.parse_args()
-    Containers.binary = args.binary.resolve(strict=True)
+    Console.binary = Containers.binary = args.binary.resolve(strict=True)
     unittest.main(argv=[sys.argv[0]], verbosity=2)
