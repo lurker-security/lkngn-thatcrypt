@@ -697,6 +697,12 @@ namespace VeraCrypt
 			} while (options->Path.IsEmpty());
 		}
 
+#ifdef TC_NETBSD
+		// There is no device inventory to check for mounted partitions.
+		if (options->Path.IsDevice())
+			throw_err (_("Volume creation on NetBSD requires a container file."));
+#endif
+
 		// Normal file-hosted volumes replace their destination. Require explicit
 		// overwrite authorization, matching the graphical creation wizard.
 		if (options->Type == VolumeType::Normal

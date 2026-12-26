@@ -71,7 +71,11 @@ namespace VeraCrypt
 #if defined(TC_WINDOWS) || defined(TC_MACOSX)
 		parser.AddSwitch (L"",  L"allow-screencapture",	_("Allow window to be included in screenshots and screen captures (Windows/MacOS)"));
 #endif
+#ifdef TC_NETBSD
+		parser.AddOption (L"",  L"auto-mount",			_("Auto mount favorite volumes"));
+#else
 		parser.AddOption (L"",  L"auto-mount",			_("Auto mount device-hosted/favorite volumes"));
+#endif
 		parser.AddSwitch (L"",  L"backup-headers",		_("Backup volume headers"));
 #ifndef TC_NETBSD
 		parser.AddSwitch (L"",  L"background-task",		_("Start Background Task"));
@@ -201,12 +205,16 @@ namespace VeraCrypt
 
 				if (token == L"devices")
 				{
+#ifdef TC_NETBSD
+					throw_err (_("Device scanning is unavailable on NetBSD. Specify a container path or use --auto-mount=favorites."));
+#else
 					if (ArgCommand == CommandId::AutoMountFavorites)
 						ArgCommand = CommandId::AutoMountDevicesFavorites;
 					else
 						ArgCommand = CommandId::AutoMountDevices;
 
 					param1IsMountPoint = true;
+#endif
 				}
 				else if (token == L"favorites")
 				{

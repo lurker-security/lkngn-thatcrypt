@@ -1567,14 +1567,22 @@ const FileManager fileManagers[] = {
 					"\n"
 					"Commands:\n"
 					"\n"
+#ifdef TC_NETBSD
+					"--auto-mount=favorites\n"
+					" Auto mount favorite volumes.\n"
+#else
 					"--auto-mount=devices|favorites\n"
 					" Auto mount device-hosted or favorite volumes.\n"
+#endif
 					"\n"
 					"--backup-headers [VOLUME_PATH]\n"
 					" Backup volume headers to a file. All required options are requested from the\n"
 					" user.\n"
 					"\n"
 					"-c, --create [VOLUME_PATH]\n"
+#ifdef TC_NETBSD
+					" NetBSD requires a file path for the new container.\n"
+#endif
 					" Create a new volume. Most options are requested from the user if not specified\n"
 					" on command line. See also options --encryption, -k, --filesystem, --hash, -p,\n"
 					" --random-source, --quick, --size, --volume-type. Note that passing some of the\n"
