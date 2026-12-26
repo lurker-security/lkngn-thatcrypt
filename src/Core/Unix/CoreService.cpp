@@ -1647,10 +1647,14 @@ namespace VeraCrypt
 				{
 					std::string errorMsg;
 					string appPath = request.ApplicationExecutablePath;
-					// if appPath is empty or not absolute, use FindSystemBinary to get the full path of veracrpyt executable
+					// Resolve the installed executable if we did not get an absolute path.
 					if (appPath.empty() || appPath[0] != '/')
 					{
+#ifdef TC_NETBSD
+						appPath = Process::FindSystemBinary("thatcrypt", errorMsg);
+#else
 						appPath = Process::FindSystemBinary("veracrypt", errorMsg);
+#endif
 						if (appPath.empty())
 							throw SystemException(SRC_POS, errorMsg);
 					}

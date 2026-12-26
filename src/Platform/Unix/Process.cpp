@@ -356,7 +356,7 @@ namespace VeraCrypt
 #ifdef TC_MACOSX
 		const char* defaultDirs[] = {"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin"};
 #elif defined (TC_NETBSD)
-		const char* defaultDirs[] = {"/sbin", "/bin", "/usr/sbin", "/usr/bin", "/usr/pkg/sbin", "/usr/pkg/bin"};
+		const char* defaultDirs[] = {"/sbin", "/bin", "/usr/sbin", "/usr/bin", "/usr/pkg/sbin", "/usr/pkg/bin", "/usr/local/bin"};
 #elif TC_FREEBSD
 		const char* defaultDirs[] = {"/sbin", "/bin", "/usr/sbin", "/usr/bin", "/usr/local/sbin", "/usr/local/bin"};
 #elif TC_OPENBSD

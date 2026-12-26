@@ -18,6 +18,7 @@ __pycache__/
 *.txt.h
 *.h.gch
 src/Main/veracrypt
+src/Main/thatcrypt
 *.osse41
 *.ossse3
 *.oshani

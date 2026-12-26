@@ -3,7 +3,7 @@
 
 Run as root or a user with passwordless sudo. The tests create temporary
 containers, use a free vnd, and check that mount and vnd state are restored.
-  python3 Tests/test_netbsd_containers.py --binary src/Main/veracrypt
+  python3 Tests/test_netbsd_containers.py --binary src/Main/thatcrypt
 """
 
 import argparse
@@ -204,7 +204,7 @@ if __name__ == "__main__":
     if not sys.platform.startswith("netbsd"):
         sys.exit("These integration tests require NetBSD")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, default="/usr/local/bin/veracrypt")
+    parser.add_argument("--binary", type=Path, default="/usr/local/bin/thatcrypt")
     args = parser.parse_args()
     Containers.binary = args.binary.resolve(strict=True)
     unittest.main(argv=[sys.argv[0]], verbosity=2)
