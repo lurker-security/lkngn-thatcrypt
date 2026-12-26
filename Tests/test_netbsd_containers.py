@@ -77,8 +77,8 @@ class Containers(unittest.TestCase):
         self.assertEqual(devices(), self.before, f"check mounts for {self.work}")
         shutil.rmtree(self.work)
 
-    def create(self, *options):
-        self.vc("--create", self.volume, "--size=32M", "--volume-type=normal",
+    def create(self, *options, size="32M"):
+        self.vc("--create", self.volume, "--size=" + size, "--volume-type=normal",
                 "--encryption=AES", "--random-source=/dev/urandom",
                 *AUTH, *options, password=PASSWORD)
         self.assertEqual(devices(), self.before)
@@ -99,6 +99,46 @@ class Containers(unittest.TestCase):
         self.vc("--list", self.volume, fail=True)
         self.assertFalse(self.mnt.is_mount())
         self.assertEqual(devices(), self.before)
+
+    def image(self):
+        added = set(devices()[1]).difference(self.before[1])
+        self.assertEqual(len(added), 1)
+        mount = re.match(r"thatcrypt on (/tmp/\.veracrypt_aux_mnt-\w+) type puffs\|thatcrypt ", added.pop())
+        self.assertIsNotNone(mount)
+        return Path(mount.group(1)) / "volume"
+
+    def test_image_io(self):
+        # Use a sparse image to include 64-bit offsets on large enough hosts.
+        large = shutil.disk_usage(self.work).free >= 5 * (1 << 30)
+        self.create("--filesystem=none", "--quick", size="5G" if large else "32M")
+        self.open(raw=True)
+        image = self.image()
+        size = image.stat().st_size
+        self.assertEqual(size, self.volume.stat().st_size - 256 * 1024)
+        block = bytearray(os.urandom(4096))
+        with image.open("r+b", buffering=0) as stream:
+            fd = stream.fileno()
+            self.assertEqual(os.pwrite(fd, block, size - len(block)), len(block))
+            for start, end in ((1, 6), (509, 1537), (4093, 4096)):
+                patch = os.urandom(end - start)
+                offset = size - len(block) + start
+                self.assertEqual(os.pwrite(fd, patch, offset), len(patch))
+                block[start:end] = patch
+                self.assertEqual(os.pread(fd, len(patch), offset), patch)
+            self.assertEqual(os.pread(fd, 1024, size - 7), block[-7:])
+            self.assertEqual(os.pread(fd, 1, size + 17), b"")
+            with self.assertRaises(OSError):
+                os.pwrite(fd, b"overrun", size - 1)
+            os.fsync(fd)
+        self.close()
+
+        device = self.open("--mount-options=ro,headerbak", raw=True)
+        raw = "/dev/r" + Path(device).name
+        result = subprocess.run([*SUDO, "/bin/dd", "if=" + raw, "bs=4096",
+                                 f"skip={size // 4096 - 1}", "count=1"],
+                                capture_output=True, check=True, timeout=30)
+        self.assertEqual(result.stdout, block)
+        self.close()
 
     def round_trip(self, filesystem):
         data = os.urandom(1 << 20)
