@@ -1561,8 +1561,13 @@ const FileManager fileManagers[] = {
 				wstring helpText = StringConverter::ToWide (
 					"Synopsis:\n"
 					"\n"
+#ifdef TC_NETBSD
+					"thatcrypt [OPTIONS] COMMAND\n"
+					"thatcrypt [OPTIONS] VOLUME_PATH [MOUNT_DIRECTORY]\n"
+#else
 					"veracrypt [OPTIONS] COMMAND\n"
 					"veracrypt [OPTIONS] VOLUME_PATH [MOUNT_DIRECTORY]\n"
+#endif
 					"\n"
 					"\n"
 					"Commands:\n"
@@ -1887,6 +1892,20 @@ const FileManager fileManagers[] = {
 					"in the VeraCrypt documentation (file 'VeraCrypt User Guide.pdf').\n"
 					"\n"
 					"\nExamples:\n\n"
+#ifdef TC_NETBSD
+					"Create a file container with an FFSv2 filesystem\n"
+					"thatcrypt --create --size=256M --filesystem=FFS2 volume.hc\n"
+					"\n"
+					"Mount at the next free /mnt/thatcryptN directory\n"
+					"thatcrypt volume.hc\n"
+					"\n"
+					"List mounted volumes and close a container\n"
+					"thatcrypt --list\n"
+					"thatcrypt --unmount volume.hc\n"
+					"\n"
+					"Open the decrypted device read-only without mounting a filesystem\n"
+					"thatcrypt --mount-options=ro --filesystem=none volume.hc\n"
+#else
 					"Create a new volume:\n"
 					"veracrypt -t -c\n"
 					"\n"
@@ -1915,6 +1934,7 @@ const FileManager fileManagers[] = {
 					"\n"
 					"Unmount all mounted volumes:\n"
 					"veracrypt -u\n"
+#endif
 				);
 
 #ifndef TC_NO_GUI

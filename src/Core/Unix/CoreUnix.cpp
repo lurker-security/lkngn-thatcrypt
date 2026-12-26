@@ -605,6 +605,9 @@ namespace VeraCrypt
 		if (envPrefix && !string (envPrefix).empty())
 			return envPrefix;
 
+#ifdef TC_NETBSD
+		return "/mnt/thatcrypt";
+#else
 		if (FilesystemPath ("/media").IsDirectory())
 			return "/media/veracrypt";
 #ifdef TC_LINUX
@@ -615,6 +618,7 @@ namespace VeraCrypt
 			return "/mnt/veracrypt";
 
 		return GetTempDirectory() + "/veracrypt_mnt";
+#endif
 	}
 
 	uint32 CoreUnix::GetDeviceSectorSize (const DevicePath &devicePath) const
