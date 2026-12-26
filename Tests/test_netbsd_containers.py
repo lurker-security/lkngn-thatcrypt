@@ -261,6 +261,33 @@ class Containers(unittest.TestCase):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
 
+    def test_large_ffs(self):
+        if shutil.disk_usage(self.work).free < 5 * (1 << 30):
+            self.skipTest("set TMPDIR to a filesystem with at least 5 GiB free")
+        offset = (1 << 32) + 16389
+        data = os.urandom(131071)
+        for fs in ("FFS1", "FFS2"):
+            with self.subTest(filesystem=fs):
+                self.create("--filesystem=" + fs, "--quick", size="5G")
+                self.open()
+                path = self.mnt / "sparse"
+                with path.open("wb") as stream:
+                    stream.seek(offset)
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                self.close()
+                self.open("--mount-options=ro,headerbak")
+                self.assertEqual(path.stat().st_size, offset + len(data))
+                with path.open("rb") as stream:
+                    stream.seek(offset - 512)
+                    self.assertEqual(stream.read(), bytes(512) + data)
+                self.close()
+                device = self.open("--mount-options=ro", raw=True)
+                run(*SUDO, "/sbin/fsck_ffs", "-fn", "/dev/r" + Path(device).name)
+                self.close()
+                self.volume.unlink()
+
     def test_read_only_mount_options(self):
         self.create("--filesystem=FFS2")
         before = hashlib.sha256(self.volume.read_bytes()).digest()
