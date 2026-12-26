@@ -1,0 +1,177 @@
+/*
+ NetBSD console backend for VeraCrypt.
+ Released under the Apache License 2.0 (see License.txt).
+*/
+
+#include <sys/types.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <dev/vndvar.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <util.h>
+#include "Core/Unix/CoreUnix.h"
+#include "Core/Unix/CoreServiceProxy.h"
+#include "Driver/Fuse/FuseService.h"
+
+namespace VeraCrypt
+{
+	class CoreNetBSD : public CoreUnix
+	{
+	public:
+		// File containers only. Do not probe raw host disks for volumes.
+		HostDeviceList GetHostDevices (bool pathListOnly) const override { return HostDeviceList(); }
+		shared_ptr <VolumeInfo> DismountVolume (shared_ptr <VolumeInfo> volume, bool ignoreOpenFiles, bool syncVolumeInfo) override;
+
+	protected:
+		MountedFilesystemList GetMountedFilesystems (const DevicePath &device, const DirectoryPath &mountPoint) const override;
+		DevicePath MountAuxVolumeImage (const DirectoryPath &auxMountPoint, const MountOptions &options) const override;
+		void DismountNativeVolume (shared_ptr <VolumeInfo> volume) const override;
+		void UpdateMountedVolumeInfo (shared_ptr <VolumeInfo> volume) const override;
+	};
+
+	static char RawPartition ()
+	{
+		int partition = getrawpartition();
+		throw_sys_if (partition < 0);
+		return 'a' + partition;
+	}
+
+	static bool IsVnd (const string &path, char partition)
+	{
+		const string prefix = "/dev/vnd";
+		return path.compare (0, prefix.size(), prefix) == 0 && path.size() > prefix.size() + 1
+			&& path.back() == partition && path.find_first_not_of ("0123456789", prefix.size()) == path.size() - 1;
+	}
+
+	static string RawVnd (const string &device)
+	{
+		if (!IsVnd (device, RawPartition()))
+			throw ParameterIncorrect (SRC_POS);
+		return "/dev/r" + device.substr (5);
+	}
+
+	static DevicePath AttachVnd (const string &image, bool readOnly)
+	{
+		const char partition = RawPartition();
+		FilePathList nodes = Directory::GetFilePaths ("/dev", false);
+		foreach_ref (const FilePath &node, nodes)
+		{
+			if (!IsVnd (node, partition) || !node.IsBlockDevice())
+				continue;
+
+			string raw = RawVnd (node);
+			int fd = open (raw.c_str(), O_RDWR | O_CLOEXEC | O_NOFOLLOW);
+			if (fd == -1 && (errno == ENXIO || errno == ENOENT || errno == EBUSY))
+				continue;
+			throw_sys_sub_if (fd == -1, raw);
+			finally_do_arg (int, fd, { close (finally_arg); });
+
+			// PUFFS implements read/write, not block mapping. VNDIOCSET
+			// atomically claims this unit even if several mounts race.
+			struct vnd_ioctl config = {};
+			config.vnd_file = const_cast <char *> (image.c_str());
+			config.vnd_flags = VNDIOF_FILEIO | (readOnly ? VNDIOF_READONLY : 0);
+			if (ioctl (fd, VNDIOCSET, &config) == 0)
+				return node;
+			if (errno != EBUSY)
+				throw SystemException (SRC_POS, raw);
+		}
+		throw SystemException (SRC_POS, EBUSY);
+	}
+
+	// vnd numbers can be reused. Compare the kernel's backing file identity
+	// with this instance's PUFFS vnode before using or detaching the device.
+	static bool CheckVnd (const DevicePath &device, const DirectoryPath &auxMountPoint, bool detach)
+	{
+		const string image = string (auxMountPoint) + FuseService::GetVolumeImagePath();
+		struct stat st;
+		throw_sys_sub_if (stat (image.c_str(), &st) == -1, image);
+		string raw = RawVnd (device);
+		int fd = open (raw.c_str(), (detach ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW);
+		throw_sys_sub_if (fd == -1, raw);
+		finally_do_arg (int, fd, { close (finally_arg); });
+
+		struct vnd_user info = {};
+		info.vnu_unit = -1;
+		throw_sys_sub_if (ioctl (fd, VNDIOCGET, &info) == -1, raw);
+		if (info.vnu_dev != st.st_dev || info.vnu_ino != st.st_ino)
+			return false;
+
+		if (detach)
+		{
+			struct vnd_ioctl config = {};
+			throw_sys_sub_if (ioctl (fd, VNDIOCCLR, &config) == -1, raw);
+		}
+		return true;
+	}
+
+	MountedFilesystemList CoreNetBSD::GetMountedFilesystems (const DevicePath &device, const DirectoryPath &mountPoint) const
+	{
+		static Mutex mutex;
+		ScopeLock lock (mutex);
+		struct statvfs *mounts;
+		int count = getmntinfo (&mounts, MNT_NOWAIT);
+		throw_sys_if (count == 0);
+
+		MountedFilesystemList result;
+		for (int i = 0; i < count; ++i)
+		{
+			const struct statvfs &entry = mounts[i];
+			make_shared_auto (MountedFilesystem, fs);
+			fs->Owner = entry.f_owner;
+			fs->Device = entry.f_mntfromname;
+			fs->MountPoint = entry.f_mntonname;
+			fs->Type = entry.f_fstypename;
+			if ((device.IsEmpty() || device == fs->Device) && (mountPoint.IsEmpty() || mountPoint == fs->MountPoint))
+				result.push_back (fs);
+		}
+		return result;
+	}
+
+	DevicePath CoreNetBSD::MountAuxVolumeImage (const DirectoryPath &auxMountPoint, const MountOptions &options) const
+	{
+		bool readOnly = options.Protection == VolumeProtection::ReadOnly;
+		DevicePath device = AttachVnd (string (auxMountPoint) + FuseService::GetVolumeImagePath(), readOnly);
+		try
+		{
+			// DismountNativeVolume handles the verified vnd. Leave the
+			// generic Unix loop device empty.
+			FuseService::SendAuxDeviceInfo (auxMountPoint, device, DevicePath());
+			if (!options.NoFilesystem && options.MountPoint && !options.MountPoint->IsEmpty())
+				MountFilesystem (device, *options.MountPoint, options.FilesystemType.empty() ? "ffs" : StringConverter::ToSingle (options.FilesystemType),
+					readOnly, StringConverter::ToSingle (options.FilesystemOptions));
+		}
+		catch (...)
+		{
+			CheckVnd (device, auxMountPoint, true);
+			throw;
+		}
+		return device;
+	}
+
+	void CoreNetBSD::UpdateMountedVolumeInfo (shared_ptr <VolumeInfo> volume) const
+	{
+		if (HasAdminPrivileges() && !volume->VirtualDevice.IsEmpty()
+			&& !CheckVnd (volume->VirtualDevice, volume->AuxMountPoint, false))
+			volume->VirtualDevice = DevicePath();
+	}
+
+	void CoreNetBSD::DismountNativeVolume (shared_ptr <VolumeInfo> volume) const
+	{
+		if (!volume->VirtualDevice.IsEmpty())
+			CheckVnd (volume->VirtualDevice, volume->AuxMountPoint, true);
+	}
+
+	shared_ptr <VolumeInfo> CoreNetBSD::DismountVolume (shared_ptr <VolumeInfo> volume, bool ignoreOpenFiles, bool syncVolumeInfo)
+	{
+		shared_ptr <VolumeInfo> current = GetMountedVolume (volume->Path);
+		if (!current || current->SerialInstanceNumber != volume->SerialInstanceNumber)
+			throw ParameterIncorrect (SRC_POS);
+		return CoreUnix::DismountVolume (current, ignoreOpenFiles, syncVolumeInfo);
+	}
+
+	unique_ptr <CoreBase> Core (new CoreServiceProxy <CoreNetBSD>);
+	unique_ptr <CoreBase> CoreDirect (new CoreNetBSD);
+}

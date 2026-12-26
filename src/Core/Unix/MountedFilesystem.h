@@ -29,8 +29,10 @@ namespace VeraCrypt
 				&& (Owner == userId || Owner == 0 || (userId == 0 && Owner == realUserId))
 				&& (Type == "smbfs" || Type == "nfs" || Type == "macfuse" || Type == "osxfuse" || Type == "fusefs");
 		}
-		uid_t Owner;
 		int32 MountId[2];
+#endif
+#if defined (TC_MACOSX) || defined (TC_NETBSD)
+		uid_t Owner;
 #endif
 		DevicePath Device;
 		DirectoryPath MountPoint;

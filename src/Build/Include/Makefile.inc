@@ -101,7 +101,7 @@ endif
 
 
 # Embedded files
-ifeq "$(PLATFORM)" "OpenBSD"
+ifneq (,$(filter OpenBSD NetBSD,$(PLATFORM)))
 OD_BIN := hexdump -v -e '1/1 "%u "'
 else
 OD_BIN := od -v -t u1 -A n

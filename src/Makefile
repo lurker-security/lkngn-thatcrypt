@@ -79,7 +79,8 @@ ifeq "$(origin DEBUG)" "command line"
 	endif
 endif
 
-ifeq "$(origin NOGUI)" "command line"
+# On NetBSD always build the text interface, including for plain gmake.
+ifneq (,$(filter NetBSD command,$(shell uname -s) $(origin NOGUI)))
 	export TC_NO_GUI := 1
 	C_CXX_FLAGS += -DTC_NO_GUI -DwxUSE_GUI=0
 	WX_CONFIGURE_FLAGS += --disable-gui
@@ -425,13 +426,24 @@ $(error Specified SDK version was not found, ensure your active developer direct
 endif
 
 
-#------ FreeBSD configuration ------
+#------ FreeBSD and NetBSD configuration ------
 
-ifeq "$(shell uname -s)" "FreeBSD"
+ifneq (,$(filter FreeBSD NetBSD,$(shell uname -s)))
 
+ifeq "$(shell uname -s)" "NetBSD"
+	PLATFORM := NetBSD
+	C_CXX_FLAGS += -DTC_UNIX -DTC_BSD -DTC_NETBSD
+	CXXFLAGS += -std=gnu++14
+	LFLAGS += -lutil
+else
 	PLATFORM := FreeBSD
 	PLATFORM_UNSUPPORTED := 1
 	C_CXX_FLAGS += -DTC_UNIX -DTC_BSD -DTC_FREEBSD
+	ifdef VC_WX_STATIC
+		# wx-config may omit libiconv for base-only static wxWidgets builds.
+		LFLAGS += -liconv
+	endif
+endif
 	LFLAGS += -rdynamic
 
 	# PCSC
@@ -439,11 +451,6 @@ ifeq "$(shell uname -s)" "FreeBSD"
 	
 	CC := cc
 	CXX := c++
-
-	ifdef VC_WX_STATIC
-		# wx-config may omit libiconv for base-only static wxWidgets builds.
-		LFLAGS += -liconv
-	endif
 
 	GCC_GTEQ_440 := 1
 	GCC_GTEQ_430 := 1
@@ -560,6 +567,13 @@ ifneq (,$(filter Linux FreeBSD OpenBSD,$(PLATFORM)))
 endif
 
 #------ FUSE selection ------
+ifeq "$(PLATFORM)" "NetBSD"
+# ReFUSE is in the base system and has no pkg-config file. Avoid mixing
+# its headers with pkgsrc libfuse, which uses a different backend.
+export VC_FUSE_VERSION := 2
+export VC_FUSE_CFLAGS :=
+export VC_FUSE_LIBS := -lrefuse
+else
 # User must specify WITHFUSE3 (non-zero) to request fuse3. Otherwise fuse (FUSE2) is used.
 # macOS FUSE-T builds select the fuse-t pkg-config package through WITHFUSET.
 # In all cases, existence is validated and build stops if the selected package is not found.
@@ -587,7 +601,10 @@ $(error Requested FUSE package '$(VC_FUSE_PACKAGE)' not found. Install it (or se
 endif
 
 export VC_FUSE_PACKAGE
+export VC_FUSE_CFLAGS := $(shell $(PKG_CONFIG) $(VC_FUSE_PACKAGE) --cflags)
+export VC_FUSE_LIBS := $(shell $(PKG_CONFIG) $(VC_FUSE_PACKAGE) --libs)
 export VC_FUSE_VERSION := $(shell $(PKG_CONFIG) --modversion $(VC_FUSE_PACKAGE) 2>/dev/null | cut -d. -f1)
+endif
 
 #------ Common configuration ------
 

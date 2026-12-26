@@ -1099,6 +1099,12 @@ namespace VeraCrypt
 
 			if (strcmp (path, FuseService::GetAuxDeviceInfoPath()) == 0)
 			{
+#ifdef TC_NETBSD
+				// Only the elevated process that configured the vnd may
+				// publish its device name.
+				if (fuse_get_context()->uid != 0)
+					return -EACCES;
+#endif
 				if (FuseService::AuxDeviceInfoReceived())
 					return -EACCES;
 
@@ -1144,7 +1150,7 @@ namespace VeraCrypt
 		return -ENOENT;
 	}
 
-#ifdef TC_LINUX
+#if defined (TC_LINUX) || defined (TC_NETBSD)
 	static int fuse_service_fsync (const char *path, int datasync, struct fuse_file_info *fi)
 	{
 		try
@@ -1790,7 +1796,7 @@ namespace VeraCrypt
 
 		fuse_service_oper.access = fuse_service_access;
 		fuse_service_oper.destroy = fuse_service_destroy;
-#ifdef TC_LINUX
+#if defined (TC_LINUX) || defined (TC_NETBSD)
 		fuse_service_oper.fsync = fuse_service_fsync;
 #endif
 		fuse_service_oper.getattr = fuse_service_getattr;

@@ -679,6 +679,9 @@ namespace VeraCrypt
 		{
 #ifdef TC_MACOSX
 			if (!mf.IsAuxiliaryMountCandidate (GetFuseMountDirPrefix(), getuid(), GetRealUserId()))
+#elif defined (TC_NETBSD)
+			if (mf.Owner != 0 || mf.Type != "puffs|refuse:veracrypt"
+				|| string (mf.MountPoint).find ("/tmp/" + GetFuseMountDirPrefix() + "-") != 0)
 #else
 			if (string (mf.MountPoint).find (GetFuseMountDirPrefix()) == string::npos)
 #endif
@@ -1363,6 +1366,12 @@ namespace VeraCrypt
 		mountDirectory.push_back ('\0');
 		throw_sys_if (mkdtemp (&mountDirectory[0]) == NULL);
 		fuseMountPoint = &mountDirectory[0];
+#elif defined (TC_NETBSD)
+		// The elevated service needs a private, atomically reserved path
+		// even when two mounts start concurrently.
+		string mountTemplate = "/tmp/" + GetFuseMountDirPrefix() + "-XXXXXXXXXXXX";
+		throw_sys_if (mkdtemp (&mountTemplate[0]) == NULL);
+		fuseMountPoint = mountTemplate;
 #else
 		// Find a free mount point for FUSE service
 		MountedFilesystemList mountedFilesystems = GetMountedFilesystems ();
