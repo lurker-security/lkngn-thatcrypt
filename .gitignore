@@ -19,6 +19,7 @@ __pycache__/
 *.h.gch
 src/Main/veracrypt
 src/Main/thatcrypt
+src/.netbsd/
 *.osse41
 *.ossse3
 *.oshani
