@@ -121,6 +121,24 @@ class Containers(unittest.TestCase):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
 
+    def test_container_alias(self):
+        self.create("--filesystem=none")
+        alias = self.work / "alias.hc"
+        os.link(self.volume, alias)
+        digest = hashlib.sha256(self.volume.read_bytes()).digest()
+        self.open(raw=True)
+        self.vc("--mount", *AUTH, "--protect-hidden=no", "--filesystem=none",
+                alias, password=PASSWORD, fail=True)
+        self.vc("--create", alias, "--force", "--size=32M", "--volume-type=normal",
+                "--encryption=AES", "--filesystem=none", "--random-source=/dev/urandom",
+                *AUTH, password=PASSWORD, fail=True)
+        self.close()
+        self.assertEqual(hashlib.sha256(alias.read_bytes()).digest(), digest)
+        # The FUSE process must release the lock when the volume closes.
+        self.volume = alias
+        self.open(raw=True)
+        self.close()
+
     def test_fat(self):
         self.create("--filesystem=FAT")
         self.round_trip("msdos")
