@@ -19,6 +19,10 @@
 #include "GraphicUserInterface.h"
 #endif
 #include "TextUserInterface.h"
+#ifdef TC_NETBSD
+#include <sys/param.h>
+#include <sys/sysctl.h>
+#endif
 
 namespace VeraCrypt
 {
@@ -136,6 +140,15 @@ namespace VeraCrypt
 
 	FilePath Application::GetExecutablePath ()
 	{
+#ifdef TC_NETBSD
+		// wxBase can return a relative argv[0]. The elevated service needs
+		// the absolute path to this build, even before it is installed.
+		int mib[] = { CTL_KERN, KERN_PROC_ARGS, -1, KERN_PROC_PATHNAME };
+		char path[MAXPATHLEN] = {};
+		size_t length = sizeof (path);
+		if (sysctl (mib, 4, path, &length, nullptr, 0) == 0 && path[0] == '/' && path[sizeof (path) - 1] == 0)
+			return FilePath (path);
+#endif
 		return wstring (wxStandardPaths::Get().GetExecutablePath());
 	}
 

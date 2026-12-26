@@ -176,6 +176,13 @@ class Containers(unittest.TestCase):
         self.create()
         self.check_ffs(1)
 
+    def test_relative_executable(self):
+        # Exercise sudo from a build tree before installing thatcrypt.
+        self.binary = "./" + os.path.relpath(self.binary)
+        self.create("--filesystem=FFS2")
+        self.open()
+        self.close()
+
     def test_ufs2(self):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
