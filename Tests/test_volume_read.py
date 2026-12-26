@@ -6,7 +6,7 @@ Usage:
       [--fixture test.sha512.hc ...]
 
 Compiles Tests/volume_read_test.cpp against Volume/Volume.a and
-Platform/Platform.a of a finished Linux build in --build-dir, then decrypts
+Platform/Platform.a of a finished Linux or NetBSD build in --build-dir, then decrypts
 the data area of each volume through Volume::ReadSectors (in one call, as
 multi-sector ranges at nonzero offsets, with the encryption thread pool, and
 one sector at a time). The master keys and data offsets decoded from a
@@ -23,8 +23,8 @@ fixture cannot be left out by accident. The thread pool does not start with
 fewer than two processors; that part is then reported as skipped, or fails
 with --require-thread-pool (as in CI).
 
-Supported builds: the standard Linux build (Crypto/ backend, not
-WOLFCRYPT_BACKEND), native or cross-compiled. The test program is compiled
+Supported builds: standard Linux (native or cross-compiled) and native
+NetBSD builds with the Crypto/ backend. The test program is compiled
 with the defines and libraries listed in build() below, not with the flags
 the archives were built with; only the libstdc++ ABI is detected from the
 archive. Other configurations, e.g. a wolfCrypt build, which also needs
@@ -90,8 +90,14 @@ def build(build_dir, workdir):
         if not lib.is_file():
             sys.exit(f"{lib} not found: build VeraCrypt in {build_dir} first")
     program = workdir / "volume_read_test"
-    command = shlex.split(os.environ.get("CXX", "c++")) + [
-        "-std=c++11", "-O2", "-DTC_UNIX", "-DTC_LINUX", "-DARGON2_NO_THREADS",
+    if sys.platform.startswith("netbsd"):
+        flags = ["-std=gnu++14", "-DTC_BSD", "-DTC_NETBSD"]
+        libraries = ["-lutil", "-lexecinfo"]
+    else:
+        flags = ["-std=c++11", "-DTC_LINUX"]
+        libraries = ["-ldl"]
+    command = shlex.split(os.environ.get("CXX", "c++")) + flags + [
+        "-O2", "-DTC_UNIX", "-DARGON2_NO_THREADS",
         "-D_FILE_OFFSET_BITS=64",
         "-I" + str(build_dir), "-I" + str(build_dir / "Crypto"),
         "-I" + str(build_dir / "Crypto" / "Argon2" / "include"),
@@ -100,7 +106,7 @@ def build(build_dir, workdir):
     if old_abi(volume_lib):
         command.append("-D_GLIBCXX_USE_CXX11_ABI=0")
     command += [str(ROOT / "Tests" / "volume_read_test.cpp"), str(volume_lib),
-                str(platform_lib), "-pthread", "-ldl", "-o", str(program)]
+                str(platform_lib), "-pthread", *libraries, "-o", str(program)]
     subprocess.run(command, check=True, timeout=300)
     return program
 
