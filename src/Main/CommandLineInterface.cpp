@@ -428,6 +428,11 @@ namespace VeraCrypt
 				else if (str.IsSameAs (L"exFAT", false))
 					ArgFilesystem = VolumeCreationOptions::FilesystemType::exFAT;
 #elif defined (TC_NETBSD)
+				else if (str.IsSameAs (L"exFAT", false))
+				{
+					ArgMountOptions.FilesystemType = L"exfat";
+					ArgFilesystem = VolumeCreationOptions::FilesystemType::exFAT;
+				}
 				else if (str.IsSameAs (L"FFS", false) || str.IsSameAs (L"UFS", false)
 					|| str.IsSameAs (L"FFS1", false) || str.IsSameAs (L"UFS1", false) || str.IsSameAs (L"FFSv1", false))
 				{
@@ -448,6 +453,10 @@ namespace VeraCrypt
 #endif
 				else
 					throw_err (LangString["UNKNOWN_OPTION"] + L": " + str);
+#ifdef TC_NETBSD
+				if (ArgFilesystem == VolumeCreationOptions::FilesystemType::FAT)
+					ArgMountOptions.FilesystemType = L"msdos";
+#endif
 			}
 		}
 

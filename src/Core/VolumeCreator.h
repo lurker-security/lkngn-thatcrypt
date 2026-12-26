@@ -16,7 +16,7 @@
 #include "Platform/Platform.h"
 #include "Volume/Volume.h"
 #include "RandomNumberGenerator.h"
-#if defined (TC_LINUX)
+#if defined (TC_LINUX) || defined (TC_NETBSD)
 #include "Platform/Unix/Process.h"
 #include <errno.h>
 #endif
@@ -95,6 +95,7 @@ namespace VeraCrypt
 	#elif defined (TC_FREEBSD) || defined (TC_SOLARIS)
 				case VolumeCreationOptions::FilesystemType::UFS:		return "newfs" ;
 	#elif defined (TC_NETBSD)
+				case VolumeCreationOptions::FilesystemType::exFAT:		return "/usr/pkg/sbin/mkexfatfs";
 				case VolumeCreationOptions::FilesystemType::FFS:
 				case VolumeCreationOptions::FilesystemType::FFS2:		return "/sbin/newfs";
 	#elif defined (TC_OPENBSD)
@@ -135,6 +136,8 @@ namespace VeraCrypt
 					catch (exception &e)
 					{
 					}
+#elif defined (TC_NETBSD)
+					bRet = Process::IsExecutable (fsFormatter);
 #else
 					bRet = true;
 #endif

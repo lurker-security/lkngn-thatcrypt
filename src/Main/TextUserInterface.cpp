@@ -1013,6 +1013,11 @@ namespace VeraCrypt
 				filesystems.push_back (VolumeCreationOptions::FilesystemType::FFS);
 				ShowInfo (wxString::Format (L" %zu) FFSv2 (UFS2)", filesystems.size() + 1));
 				filesystems.push_back (VolumeCreationOptions::FilesystemType::FFS2);
+				if (VolumeCreationOptions::FilesystemType::IsFsFormatterPresent (VolumeCreationOptions::FilesystemType::exFAT))
+				{
+					ShowInfo (wxString::Format (L" %zu) exFAT (device access only)", filesystems.size() + 1));
+					filesystems.push_back (VolumeCreationOptions::FilesystemType::exFAT);
+				}
 #endif
 
 				ssize_t defaultFilesystem = fatAvailable ? 2 : 1;
@@ -1034,6 +1039,12 @@ namespace VeraCrypt
 				options->Filesystem = filesystems[AskSelection (filesystems.size(), defaultFilesystem) - 1];
 			}
 		}
+
+#ifdef TC_NETBSD
+		if (options->Filesystem == VolumeCreationOptions::FilesystemType::exFAT
+			&& !VolumeCreationOptions::FilesystemType::IsFsFormatterPresent (options->Filesystem))
+			throw_err (_("Install the NetBSD fuse-exfat package to create exFAT containers."));
+#endif
 
 		if (options->Filesystem == VolumeCreationOptions::FilesystemType::FAT
 			&& (filesystemSize < TC_MIN_FAT_FS_SIZE || filesystemSize > TC_MAX_FAT_SECTOR_COUNT * options->SectorSize))
@@ -1169,9 +1180,12 @@ namespace VeraCrypt
 				if (volume->Type != options->Type || volume->Protection != VolumeProtection::None
 					|| !volume->Size || volume->Size % 512 != 0)
 					throw ParameterIncorrect (SRC_POS);
-				Process::Execute (fsFormatter, { "-F", "-O",
-					options->Filesystem == VolumeCreationOptions::FilesystemType::FFS2 ? "2" : "1",
-					"-s", StringConverter::ToSingle (volume->Size / 512), image });
+				if (options->Filesystem == VolumeCreationOptions::FilesystemType::exFAT)
+					Process::Execute (fsFormatter, { image });
+				else
+					Process::Execute (fsFormatter, { "-F", "-O",
+						options->Filesystem == VolumeCreationOptions::FilesystemType::FFS2 ? "2" : "1",
+						"-s", StringConverter::ToSingle (volume->Size / 512), image });
 			}
 			catch (...)
 			{

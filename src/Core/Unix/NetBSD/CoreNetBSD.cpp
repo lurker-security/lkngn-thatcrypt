@@ -27,6 +27,8 @@ namespace VeraCrypt
 	protected:
 		MountedFilesystemList GetMountedFilesystems (const DevicePath &device, const DirectoryPath &mountPoint) const override;
 		DevicePath MountAuxVolumeImage (const DirectoryPath &auxMountPoint, const MountOptions &options) const override;
+		void MountFilesystem (const DevicePath &device, const DirectoryPath &mountPoint, const string &type, bool readOnly,
+			const string &options, bool internalMountOnly = false) const override;
 		void DismountNativeVolume (shared_ptr <VolumeInfo> volume) const override;
 		void UpdateMountedVolumeInfo (shared_ptr <VolumeInfo> volume) const override;
 	};
@@ -130,6 +132,41 @@ namespace VeraCrypt
 		return result;
 	}
 
+	static string DetectFilesystem (const DevicePath &device)
+	{
+		File file;
+		file.Open (device);
+		Buffer boot (512);
+		file.ReadCompleteBuffer (boot);
+		const uint8 *b = boot.Ptr();
+		if (b[510] == 0x55 && b[511] == 0xaa)
+		{
+			if (memcmp (b + 3, "EXFAT   ", 8) == 0)
+				return "exfat";
+			if (memcmp (b + 54, "FAT", 3) == 0 || memcmp (b + 82, "FAT32", 5) == 0)
+				return "msdos";
+		}
+		return "ffs";
+	}
+
+	void CoreNetBSD::MountFilesystem (const DevicePath &device, const DirectoryPath &mountPoint, const string &type,
+		bool readOnly, const string &options, bool internalMountOnly) const
+	{
+		const string fs = type.empty() ? DetectFilesystem (device) : type;
+		string flags = "nodev,nosuid";
+		if (fs == "exfat")
+		{
+			// A second PUFFS mount can panic NetBSD 11.1 on unmount.
+			errno = EOPNOTSUPP;
+			throw SystemException (SRC_POS, "Use --filesystem=none for exFAT device access on NetBSD.");
+		}
+		if (fs != "ffs" && fs != "msdos")
+			throw ParameterIncorrect (SRC_POS);
+		if (!options.empty())
+			flags += "," + options;
+		CoreUnix::MountFilesystem (device, mountPoint, fs, readOnly, flags);
+	}
+
 	DevicePath CoreNetBSD::MountAuxVolumeImage (const DirectoryPath &auxMountPoint, const MountOptions &options) const
 	{
 		bool readOnly = options.Protection == VolumeProtection::ReadOnly;
@@ -140,7 +177,7 @@ namespace VeraCrypt
 			// generic Unix loop device empty.
 			FuseService::SendAuxDeviceInfo (auxMountPoint, device, DevicePath());
 			if (!options.NoFilesystem && options.MountPoint && !options.MountPoint->IsEmpty())
-				MountFilesystem (device, *options.MountPoint, options.FilesystemType.empty() ? "ffs" : StringConverter::ToSingle (options.FilesystemType),
+				MountFilesystem (device, *options.MountPoint, StringConverter::ToSingle (options.FilesystemType),
 					readOnly, StringConverter::ToSingle (options.FilesystemOptions));
 		}
 		catch (...)
