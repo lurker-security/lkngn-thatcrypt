@@ -540,8 +540,9 @@ class Containers(unittest.TestCase):
         if len(paths) == free:
             # An extra attachment attempt must leave existing mappings intact.
             full = devices()
-            self.vc("--mount", *AUTH, "--filesystem=none", "--protect-hidden=no",
-                    self.volume, password=PASSWORD, fail=True)
+            error = self.vc("--mount", *AUTH, "--filesystem=none", "--protect-hidden=no",
+                            self.volume, password=PASSWORD, fail=True)
+            self.assertIn("vndconfig -l", error)
             self.assertEqual(devices(), full)
         for path in paths:
             self.vc("--unmount", path)

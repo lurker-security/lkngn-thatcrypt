@@ -84,7 +84,8 @@ namespace VeraCrypt
 			if (errno != EBUSY)
 				throw SystemException (SRC_POS, raw);
 		}
-		throw SystemException (SRC_POS, EBUSY);
+		errno = EBUSY;
+		throw SystemException (SRC_POS, L"No free NetBSD vnd device. Check vndconfig -l and close an unused volume.");
 	}
 
 	// vnd numbers can be reused. Compare the kernel's backing file identity
