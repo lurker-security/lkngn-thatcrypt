@@ -342,10 +342,11 @@ namespace VeraCrypt
 #endif
 
 #ifdef TC_NETBSD
-		// NetBSD applies O_TRUNC before an open-time exclusive lock. Defer
-		// truncation so a competing create cannot damage a mounted container.
-		const bool lockFile = shareMode == ShareNone || shareMode == ShareRead;
-		const bool truncateAfterLock = lockFile && (sysFlags & O_TRUNC);
+		// O_TRUNC takes effect before we can lock the file. Even keyfile
+		// and header exports must respect a mounted container's lock.
+		const bool truncateAfterLock = (sysFlags & O_TRUNC) != 0;
+		const bool exclusive = truncateAfterLock || shareMode == ShareNone;
+		const bool lockFile = exclusive || shareMode == ShareRead;
 		if (truncateAfterLock)
 			sysFlags &= ~O_TRUNC;
 #endif
@@ -375,8 +376,8 @@ namespace VeraCrypt
 			// and also covers competing opens through links to the same file.
 			struct stat st;
 			if (fstat (FileHandle, &st) == -1
-				|| (lockFile && S_ISREG (st.st_mode) && flock (FileHandle, LOCK_NB | (shareMode == ShareNone ? LOCK_EX : LOCK_SH)) == -1)
-				|| (truncateAfterLock && ftruncate (FileHandle, 0) == -1))
+				|| (lockFile && S_ISREG (st.st_mode) && flock (FileHandle, LOCK_NB | (exclusive ? LOCK_EX : LOCK_SH)) == -1)
+				|| (truncateAfterLock && S_ISREG (st.st_mode) && ftruncate (FileHandle, 0) == -1))
 			{
 				const int error = errno;
 				close (FileHandle);

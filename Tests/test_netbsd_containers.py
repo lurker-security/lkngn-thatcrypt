@@ -438,6 +438,7 @@ class Containers(unittest.TestCase):
         self.vc("--create", alias, "--force", "--size=32M", "--volume-type=normal",
                 "--encryption=AES", "--filesystem=none", "--random-source=/dev/urandom",
                 *AUTH, password=PASSWORD, fail=True)
+        self.vc("--create-keyfile", alias, "--random-source=/dev/urandom", fail=True)
         self.close()
         self.assertEqual(hashlib.sha256(alias.read_bytes()).digest(), digest)
         # The PUFFS process must release the lock when the volume closes.
