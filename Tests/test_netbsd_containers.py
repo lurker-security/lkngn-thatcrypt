@@ -66,6 +66,14 @@ class Console(unittest.TestCase):
         self.assertIn("--token-lib=", output)
         self.assertNotIn("Settings", output)
 
+    @patch.dict(os.environ, LC_ALL="C.UTF-8")
+    def test_invalid_argument(self):
+        # Exercise a read-only command with an invalid path. Losing
+        # the positional argument could expand a targeted operation to all.
+        output = run(self.binary, "--list", b"invalid-\xff.hc", fail=True)
+        self.assertIn("Check LC_CTYPE", output)
+        self.assertNotIn("will be ignored", output)
+
 
 @unittest.skipUnless(sys.platform.startswith("netbsd"), "requires NetBSD")
 class Containers(unittest.TestCase):

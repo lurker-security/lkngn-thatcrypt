@@ -132,6 +132,17 @@ int main (int argc, char **argv)
 		// the environment again and decodes UTF-8 paths as single bytes.
 		if (strcmp (nl_langinfo (CODESET), "UTF-8") == 0)
 			wxConvLocal = wxCSConv (wxFONTENCODING_UTF8);
+
+		// wxEntry drops arguments it cannot decode. Losing the
+		// target of --unmount would turn it into a request to close all volumes.
+		for (int i = 0; i < argc; ++i)
+		{
+			if (wxConvLocal.ToWChar (nullptr, 0, argv[i]) == wxCONV_FAILED)
+			{
+				cerr << "Cannot decode a command-line argument. Check LC_CTYPE." << endl;
+				return 1;
+			}
+		}
 #endif
 
 		// Start application
