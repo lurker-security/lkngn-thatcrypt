@@ -29,6 +29,9 @@
 #include "Common/EMVToken.h"
 #include "Core/RandomNumberGenerator.h"
 #include "Application.h"
+#ifdef TC_NETBSD
+#include "Driver/Fuse/FuseService.h"
+#endif
 #ifdef TC_MACOSX
 #include "Main/MacOSXFormatterDevice.h"
 #endif
@@ -1005,10 +1008,17 @@ namespace VeraCrypt
 				ShowInfo (wxString::Format (L" %li) %s", filesystems.size() + 1, "UFS")); filesystems.push_back (VolumeCreationOptions::FilesystemType::UFS);
 #elif defined (TC_OPENBSD)
 				ShowInfo (wxString::Format (L" %li) %s", filesystems.size() + 1, "FFS")); filesystems.push_back (VolumeCreationOptions::FilesystemType::FFS);
+#elif defined (TC_NETBSD)
+				ShowInfo (wxString::Format (L" %zu) FFSv1 (UFS1)", filesystems.size() + 1));
+				filesystems.push_back (VolumeCreationOptions::FilesystemType::FFS);
+				ShowInfo (wxString::Format (L" %zu) FFSv2 (UFS2)", filesystems.size() + 1));
+				filesystems.push_back (VolumeCreationOptions::FilesystemType::FFS2);
 #endif
 
 				ssize_t defaultFilesystem = fatAvailable ? 2 : 1;
+#ifndef TC_NETBSD
 				if (!fatAvailable)
+#endif
 				{
 					VolumeCreationOptions::FilesystemType::Enum nativeFilesystem = VolumeCreationOptions::FilesystemType::GetPlatformNative();
 					for (size_t i = 0; i < filesystems.size(); ++i)
@@ -1147,6 +1157,29 @@ namespace VeraCrypt
 			mountOptions.Keyfiles = options->Keyfiles;
 			mountOptions.EMVSupportEnabled = true;
 
+#ifdef TC_NETBSD
+			mountOptions.Kdf = options->VolumeHeaderKdf;
+			shared_ptr <VolumeInfo> volume = Core->MountVolume (mountOptions);
+			try
+			{
+				// Format the decrypted image as the caller. newfs -F uses
+				// 512-byte sectors and sets the root inode owner to the caller.
+				// No disklabel, plaintext copy or vnd ownership change is needed.
+				const string image = string (volume->AuxMountPoint) + FuseService::GetVolumeImagePath();
+				if (volume->Type != options->Type || volume->Protection != VolumeProtection::None
+					|| !volume->Size || volume->Size % 512 != 0)
+					throw ParameterIncorrect (SRC_POS);
+				Process::Execute (fsFormatter, { "-F", "-O",
+					options->Filesystem == VolumeCreationOptions::FilesystemType::FFS2 ? "2" : "1",
+					"-s", StringConverter::ToSingle (volume->Size / 512), image });
+			}
+			catch (...)
+			{
+				Core->DismountVolume (volume);
+				throw;
+			}
+			Core->DismountVolume (volume);
+#else
 			shared_ptr <VolumeInfo> volume = Core->MountVolume (mountOptions);
 			finally_do_arg (shared_ptr <VolumeInfo>, volume, { Core->DismountVolume (finally_arg, true); });
 
@@ -1241,6 +1274,7 @@ namespace VeraCrypt
 #else
 			Process::Execute (fsFormatter, args);
 #endif
+#endif // TC_NETBSD
 		}
 #endif // TC_UNIX
 

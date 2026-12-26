@@ -427,6 +427,18 @@ namespace VeraCrypt
 					ArgFilesystem = VolumeCreationOptions::FilesystemType::NTFS;
 				else if (str.IsSameAs (L"exFAT", false))
 					ArgFilesystem = VolumeCreationOptions::FilesystemType::exFAT;
+#elif defined (TC_NETBSD)
+				else if (str.IsSameAs (L"FFS", false) || str.IsSameAs (L"UFS", false)
+					|| str.IsSameAs (L"FFS1", false) || str.IsSameAs (L"UFS1", false) || str.IsSameAs (L"FFSv1", false))
+				{
+					ArgMountOptions.FilesystemType = L"ffs";
+					ArgFilesystem = VolumeCreationOptions::FilesystemType::FFS;
+				}
+				else if (str.IsSameAs (L"FFS2", false) || str.IsSameAs (L"UFS2", false) || str.IsSameAs (L"FFSv2", false))
+				{
+					ArgMountOptions.FilesystemType = L"ffs";
+					ArgFilesystem = VolumeCreationOptions::FilesystemType::FFS2;
+				}
 #elif defined (TC_OPENBSD)
 				else if (str.IsSameAs (L"FFS", false) || str.IsSameAs (L"UFS", false))
 				{

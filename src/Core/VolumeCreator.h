@@ -56,7 +56,8 @@ namespace VeraCrypt
 				MacOsExt,
 				APFS,
 				UFS,
-				FFS
+				FFS,
+				FFS2
 			};
 
 			static Enum GetPlatformNative ()
@@ -69,7 +70,7 @@ namespace VeraCrypt
 				return VolumeCreationOptions::FilesystemType::MacOsExt;
 #elif defined (TC_FREEBSD) || defined (TC_SOLARIS)
 				return VolumeCreationOptions::FilesystemType::UFS;
-#elif defined (TC_OPENBSD)
+#elif defined (TC_OPENBSD) || defined (TC_NETBSD)
 				return VolumeCreationOptions::FilesystemType::FFS;
 #else
 				return VolumeCreationOptions::FilesystemType::FAT;
@@ -93,6 +94,9 @@ namespace VeraCrypt
 				case VolumeCreationOptions::FilesystemType::APFS:		return "newfs_apfs";
 	#elif defined (TC_FREEBSD) || defined (TC_SOLARIS)
 				case VolumeCreationOptions::FilesystemType::UFS:		return "newfs" ;
+	#elif defined (TC_NETBSD)
+				case VolumeCreationOptions::FilesystemType::FFS:
+				case VolumeCreationOptions::FilesystemType::FFS2:		return "/sbin/newfs";
 	#elif defined (TC_OPENBSD)
 				case VolumeCreationOptions::FilesystemType::FFS:		return "newfs" ;
 	#endif

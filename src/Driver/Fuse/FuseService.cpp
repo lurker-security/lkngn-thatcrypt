@@ -1150,6 +1150,26 @@ namespace VeraCrypt
 		return -ENOENT;
 	}
 
+#ifdef TC_NETBSD
+	// newfs -F sets the image length before formatting. A VeraCrypt image
+	// has a fixed size, so only a no-op truncate is valid.
+	static int fuse_service_truncate (const char *path, off_t size)
+	{
+		try
+		{
+			if (!FuseService::CheckAccessRights())
+				return -EACCES;
+			if (strcmp (path, FuseService::GetVolumeImagePath()) != 0)
+				return -EPERM;
+			return size >= 0 && static_cast <uint64> (size) == FuseService::GetVolumeSize() ? 0 : -EINVAL;
+		}
+		catch (...)
+		{
+			return FuseService::ExceptionToErrorCode();
+		}
+	}
+#endif
+
 #if defined (TC_LINUX) || defined (TC_NETBSD)
 	static int fuse_service_fsync (const char *path, int datasync, struct fuse_file_info *fi)
 	{
@@ -1807,6 +1827,9 @@ namespace VeraCrypt
 		fuse_service_oper.readdir = fuse_service_readdir;
 		fuse_service_oper.release = fuse_service_release;
 		fuse_service_oper.statfs = fuse_service_statfs;
+#ifdef TC_NETBSD
+		fuse_service_oper.truncate = fuse_service_truncate;
+#endif
 		fuse_service_oper.write = fuse_service_write;
 
 		// Create a new session
