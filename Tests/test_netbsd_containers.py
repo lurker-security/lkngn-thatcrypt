@@ -121,6 +121,30 @@ class Containers(unittest.TestCase):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
 
+    def test_failed_open(self):
+        self.create("--filesystem=none")
+        digest = hashlib.sha256(self.volume.read_bytes()).digest()
+        # First fail before creating the virtual disk, then fail after attaching it.
+        self.vc("--mount", *AUTH, "--protect-hidden=no", "--filesystem=none",
+                self.volume, password=b"Incorrect disposable test password", fail=True)
+        self.assertEqual(devices(), self.before)
+        self.vc("--mount", *AUTH, "--protect-hidden=no", "--filesystem=FFS",
+                self.volume, self.mnt, password=PASSWORD, fail=True)
+        self.assertEqual(devices(), self.before)
+        self.assertEqual(hashlib.sha256(self.volume.read_bytes()).digest(), digest)
+        self.open("--mount-options=headerbak,readonly", raw=True)
+        self.close()
+
+    def test_busy_filesystem(self):
+        self.create()
+        self.open()
+        with (self.mnt / "busy").open("w") as stream:
+            self.vc("--unmount", self.volume, fail=True)
+            self.assertTrue(self.mnt.is_mount())
+            self.assertIn(str(self.volume), self.vc("--list", self.volume))
+            stream.write("still mounted")
+        self.close()
+
     def test_container_alias(self):
         self.create("--filesystem=none")
         alias = self.work / "alias.hc"
