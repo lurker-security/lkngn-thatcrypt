@@ -2,7 +2,7 @@
 """Check fragment/KDF exceptions and exception-capture failures in the Unix pool.
 
 Uses real pool, encryption-mode dispatch and platform synchronization code with
-an event-controlled test cipher. Requires Linux, Python 3 and a C++11 compiler.
+an event-controlled test cipher. Requires Linux or NetBSD, Python 3 and C++.
 Run: python3 Tests/test_encryption_thread_pool_exceptions.py [--sanitize]
 """
 import argparse
@@ -35,12 +35,14 @@ def build_test(build, sanitize, test_source, extra_sources=(), extra_flags=()):
         "Unix/SystemLog", "Unix/Thread")]
     sources += list(extra_sources)
     exe = build / Path(test_source).stem
-    command = shlex.split(os.environ.get("CXX", "c++")) + [
-        "-std=c++11", "-O2", "-g", "-pthread", "-ffunction-sections", "-fdata-sections",
+    netbsd = sys.platform.startswith("netbsd")
+    flags = ["-std=gnu++14", "-DTC_BSD", "-DTC_NETBSD"] if netbsd else ["-std=c++11", "-DTC_LINUX"]
+    command = shlex.split(os.environ.get("CXX", "c++")) + flags + [
+        "-O2", "-g", "-pthread", "-ffunction-sections", "-fdata-sections",
         # These tests supply a fake KDF. GCC can otherwise generate speculative
         # calls to a real KDF whose backend is outside this standalone harness.
         "-fno-devirtualize-speculatively",
-        "-Wl,--gc-sections", "-DTC_UNIX", "-DTC_LINUX", "-DARGON2_NO_THREADS",
+        "-Wl,--gc-sections", "-DTC_UNIX", "-DARGON2_NO_THREADS",
         "-D_FILE_OFFSET_BITS=64", "-I" + str(ROOT / "src"),
         "-I" + str(ROOT / "src/Crypto"), "-I" + str(ROOT / "src/Crypto/Argon2/include")]
     if sanitize:
@@ -48,6 +50,8 @@ def build_test(build, sanitize, test_source, extra_sources=(), extra_flags=()):
     command += list(extra_flags)
     command += [str(ROOT / "Tests" / test_source)]
     command += [str(ROOT / "src" / source) for source in sources]
+    if netbsd:
+        command += ["-lutil", "-lexecinfo"]
     command += ["-o", str(exe)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=180)
     (build / "build.log").write_text(result.stdout + result.stderr)
@@ -61,8 +65,8 @@ def main():
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--sanitize", action="store_true", help="enable AddressSanitizer")
     args = parser.parse_args()
-    if not sys.platform.startswith("linux"):
-        parser.error("This build runner requires Linux")
+    if not sys.platform.startswith(("linux", "netbsd")):
+        parser.error("This build runner requires Linux or NetBSD")
     build = (args.build_dir or Path(tempfile.mkdtemp(prefix="vc-pool-exceptions-"))).resolve()
     build.mkdir(parents=True, exist_ok=True)
     header = (ROOT / "src/Volume/VolumeHeader.cpp").read_text()

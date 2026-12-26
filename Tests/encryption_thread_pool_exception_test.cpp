@@ -56,7 +56,7 @@ struct UncopyableException : Exception
 
 struct InvalidMessageException : std::exception
 {
-    // Invalid in the C locale: exercise the real exception formatter's failure.
+    // Invalid in the selected locale. Exercise the real exception formatter.
     const char *what () const noexcept override { return "\xff"; }
 };
 
@@ -175,7 +175,12 @@ static int KdfExceptions (size_t width)
 
 int main ()
 {
+#ifdef TC_NETBSD
+    // NetBSD's C locale accepts every single byte, including 0xff.
+    Check (std::setlocale (LC_CTYPE, "C.UTF-8") != nullptr, "UTF-8 locale required");
+#else
     std::setlocale (LC_CTYPE, "C");
+#endif
     EncryptionThreadPool::Start ();
     if (!EncryptionThreadPool::IsRunning ())
     {
