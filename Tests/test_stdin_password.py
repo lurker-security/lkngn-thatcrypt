@@ -192,8 +192,10 @@ def main():
                 r.returncode in (0, 1) and "standard input" not in text(r),
                 text(r))
 
-        have = subprocess.run(["locale", "-a"], stdout=subprocess.PIPE,
-                              text=True).stdout.lower().split()
+        locales = subprocess.run(["locale", "-a"], stdout=subprocess.PIPE,
+                                 text=True, check=True).stdout.split()
+        # NetBSD lists en_US.UTF-8 and requires the exact ISO8859-1 spelling.
+        have = {name.lower().replace("-", ""): name for name in locales}
         uvol, r = create("nonascii.hc", NONASCII.encode("utf-8"))
         c.check("create a volume with a non-ASCII password",
                 r.returncode == 0, text(r))
@@ -204,12 +206,12 @@ def main():
                 c.check("UTF-8 password with the caller in C", ok, text(r))
             else:
                 skip("C caller: en_US.UTF-8 not installed")
-            if "en_us.iso88591" in have or "en_us" in have:
+            latin1 = have.get("en_us.iso88591", have.get("en_us"))
+            if latin1:
                 ok, r = mount(uvol, NONASCII.encode("latin-1") + b"\n",
-                              dict(os.environ, LC_ALL="en_US.ISO-8859-1",
-                                   LANG="en_US.ISO-8859-1"))
+                              dict(os.environ, LC_ALL=latin1, LANG=latin1))
                 c.check("ISO-8859-1 password with the caller in "
-                        "en_US.ISO-8859-1", ok, text(r))
+                        + latin1, ok, text(r))
             else:
                 skip("ISO-8859-1 caller: locale en_US not installed")
     finally:
