@@ -68,10 +68,10 @@ class Containers(unittest.TestCase):
                 *AUTH, *options, password=PASSWORD)
         self.assertEqual(devices(), self.before)
 
-    def open(self, *options, raw=False):
+    def open(self, *options, raw=False, password=PASSWORD):
         target = ["--filesystem=none"] if raw else [self.mnt]
         self.vc("--mount", *AUTH, "--protect-hidden=no", *options,
-                self.volume, *target, password=PASSWORD)
+                self.volume, *target, password=password)
         listing = self.vc("--list", self.volume)
         self.assertIn(str(self.volume), listing)
         self.assertEqual(self.mnt.is_mount(), not raw)
@@ -120,6 +120,29 @@ class Containers(unittest.TestCase):
     def test_ufs2(self):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)
+
+    def test_hidden_ffs2(self):
+        self.create("--filesystem=none")
+        hidden = b"Disposable hidden volume password"
+        self.vc("--create", self.volume, "--size=16M", "--volume-type=hidden",
+                "--encryption=AES", "--random-source=/dev/urandom",
+                "--filesystem=FFS2", *AUTH, password=hidden)
+        self.open(password=hidden)
+        data = os.urandom(4096)
+        path = self.mnt / "probe"
+        path.write_bytes(data)
+        self.close()
+
+        self.vc("--mount", *AUTH, "--filesystem=none", "--protect-hidden=yes",
+                "--protection-password=" + hidden.decode(), "--protection-pim=1",
+                "--protection-keyfiles=", "--protection-hash=sha512",
+                self.volume, password=PASSWORD)
+        self.assertIn("Hidden Volume Protected: Yes",
+                      self.vc("--volume-properties", self.volume))
+        self.close()
+        self.open("--mount-options=headerbak,readonly", password=hidden)
+        self.assertEqual(path.read_bytes(), data)
+        self.close()
 
     def test_failed_open(self):
         self.create("--filesystem=none")
