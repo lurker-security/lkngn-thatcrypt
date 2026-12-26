@@ -29,5 +29,8 @@ OBJS += Unix/$(PLATFORM)/Core$(PLATFORM).o
 ifeq "$(PLATFORM)" "MacOSX"
 OBJS += Unix/FreeBSD/CoreFreeBSD.o
 endif
+ifeq "$(PLATFORM)" "NetBSD"
+Unix/NetBSD/CoreNetBSD.o: CXXFLAGS += -DTC_EXFAT_HELPER='"$(PREFIX)/libexec/$(APPNAME)/mount.exfat"'
+endif
 
 include $(BUILD_INC)/Makefile.inc

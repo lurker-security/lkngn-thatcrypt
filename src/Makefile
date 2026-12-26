@@ -433,6 +433,7 @@ ifneq (,$(filter FreeBSD NetBSD,$(shell uname -s)))
 ifeq "$(shell uname -s)" "NetBSD"
 	PLATFORM := NetBSD
 	APPNAME := thatcrypt
+	export PREFIX ?= /usr/local
 	C_CXX_FLAGS += -DTC_UNIX -DTC_BSD -DTC_NETBSD
 	CXXFLAGS += -std=gnu++14
 	LFLAGS += -lutil -lpuffs

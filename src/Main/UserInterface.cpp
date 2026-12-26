@@ -1701,7 +1701,8 @@ const FileManager fileManagers[] = {
 					" NetBSD creates FFSv1 by default (FFS, UFS, FFS1, UFS1 or FFSv1).\n"
 					" Use FFS2, UFS2 or FFSv2 to create FFSv2. Both mount as ffs.\n"
 					" FAT mounts as msdos. exFAT creation requires pkgsrc fuse-exfat.\n"
-					" Use --filesystem=none to open exFAT containers on NetBSD.\n"
+					" Mounting exFAT requires the optional ThatCrypt exFAT helper.\n"
+					" Use --filesystem=none for access to the decrypted device alone.\n"
 #endif
 #ifdef TC_OPENBSD
 					" On OpenBSD, filesystem type 'FFS' creates a native FFS volume and\n"

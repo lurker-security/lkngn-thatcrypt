@@ -14,6 +14,7 @@
 #include "Core/Unix/CoreUnix.h"
 #include "Core/Unix/CoreServiceProxy.h"
 #include "Driver/Fuse/FuseService.h"
+#include "Platform/Unix/Process.h"
 
 namespace VeraCrypt
 {
@@ -149,6 +150,23 @@ namespace VeraCrypt
 		return "ffs";
 	}
 
+	// Only launch the dedicated synchronous PUFFS helper. Check the entire
+	// installation path before executing it with elevated privileges.
+	static bool TrustedExfatHelper (const string &path)
+	{
+		if (path.empty() || path[0] != '/')
+			return false;
+		struct stat st;
+		for (size_t i = 1; i < path.size(); ++i)
+		{
+			if (path[i] == '/' && (lstat (path.substr (0, i).c_str(), &st) < 0 || !S_ISDIR (st.st_mode)
+				|| st.st_uid != 0 || (st.st_mode & (S_IWGRP | S_IWOTH))))
+				return false;
+		}
+		return lstat (path.c_str(), &st) == 0 && S_ISREG (st.st_mode) && st.st_uid == 0
+			&& (st.st_mode & S_IXUSR) && !(st.st_mode & (S_IWGRP | S_IWOTH));
+	}
+
 	void CoreNetBSD::MountFilesystem (const DevicePath &device, const DirectoryPath &mountPoint, const string &type,
 		bool readOnly, const string &options, bool internalMountOnly) const
 	{
@@ -156,9 +174,23 @@ namespace VeraCrypt
 		string flags = "nodev,nosuid";
 		if (fs == "exfat")
 		{
-			// A second PUFFS mount can panic NetBSD 11.1 on unmount.
-			errno = EOPNOTSUPP;
-			throw SystemException (SRC_POS, "Use --filesystem=none for exFAT device access on NetBSD.");
+			if (!TrustedExfatHelper (TC_EXFAT_HELPER))
+			{
+				errno = EOPNOTSUPP;
+				throw SystemException (SRC_POS, "Install " TC_EXFAT_HELPER " as root or use --filesystem=none for exFAT device access.");
+			}
+			if (!GetMountedFilesystems (DevicePath(), mountPoint).empty())
+				throw MountPointUnavailable (SRC_POS);
+			if (!options.empty() && options != "ro" && options != "rw")
+				throw ParameterIncorrect (SRC_POS);
+			stringstream args;
+			args << (readOnly || options == "ro" ? "ro" : "rw") << ",uid=" << GetRealUserId()
+				<< ",gid=" << GetRealGroupId() << ",umask=077";
+			Process::Execute (TC_EXFAT_HELPER, { "-o", args.str(), device, mountPoint });
+			MountedFilesystemList mounts = GetMountedFilesystems (device, DirectoryPath());
+			if (mounts.empty() || mounts.front()->Type != "puffs|thatcrypt-exfat")
+				throw MountPointUnavailable (SRC_POS);
+			return;
 		}
 		if (fs != "ffs" && fs != "msdos")
 			throw ParameterIncorrect (SRC_POS);

@@ -1025,7 +1025,7 @@ namespace VeraCrypt
 				filesystems.push_back (VolumeCreationOptions::FilesystemType::FFS2);
 				if (VolumeCreationOptions::FilesystemType::IsFsFormatterPresent (VolumeCreationOptions::FilesystemType::exFAT))
 				{
-					ShowInfo (wxString::Format (L" %zu) exFAT (device access only)", filesystems.size() + 1));
+					ShowInfo (wxString::Format (L" %zu) exFAT", filesystems.size() + 1));
 					filesystems.push_back (VolumeCreationOptions::FilesystemType::exFAT);
 				}
 #endif

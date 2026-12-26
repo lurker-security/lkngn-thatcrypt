@@ -19,6 +19,7 @@ import unittest
 
 
 PASSWORD = b"Disposable NetBSD test volume only"
+EXFAT_HELPER = Path("/usr/local/libexec/thatcrypt/mount.exfat")
 AUTH = ["--stdin", "--pim=1", "--hash=sha512", "--keyfiles="]
 SUDO = [] if os.geteuid() == 0 else ["sudo", "-n"]
 
@@ -91,7 +92,10 @@ class Containers(unittest.TestCase):
         self.assertIn(f"{device} on {self.mnt} type {filesystem} ",
                       run("/sbin/mount"))
         path = self.mnt / "probe.bin"
-        path.write_bytes(data)
+        with path.open("wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
         self.close()
         encrypted = self.volume.read_bytes()
         self.assertNotIn(data[:128], encrypted)
@@ -181,7 +185,7 @@ class Containers(unittest.TestCase):
                 *AUTH, password=PASSWORD, fail=True)
         self.close()
         self.assertEqual(hashlib.sha256(alias.read_bytes()).digest(), digest)
-        # The FUSE process must release the lock when the volume closes.
+        # The PUFFS process must release the lock when the volume closes.
         self.volume = alias
         self.open(raw=True)
         self.close()
@@ -194,7 +198,20 @@ class Containers(unittest.TestCase):
                          "install fuse-exfat for the exFAT device test")
     def test_exfat_device(self):
         self.create("--filesystem=exFAT")
-        # Do not stack another PUFFS filesystem on top of VeraCrypt.
+        if not EXFAT_HELPER.is_file():
+            output = self.vc("--mount", *AUTH, "--protect-hidden=no",
+                             self.volume, self.mnt, password=PASSWORD, fail=True)
+            self.assertIn("--filesystem=none", output)
+            self.assertEqual(devices(), self.before)
+        device = self.open("--mount-options=readonly", raw=True)
+        run(*SUDO, "/usr/pkg/sbin/exfatfsck", "-n", device)
+        self.close()
+
+    @unittest.skipUnless(EXFAT_HELPER.is_file() and Path("/usr/pkg/sbin/mkexfatfs").is_file(),
+                         "install the ThatCrypt exFAT helper and fuse-exfat")
+    def test_exfat(self):
+        self.create("--filesystem=exFAT")
+        self.round_trip("puffs|thatcrypt-exfat")
         device = self.open("--mount-options=readonly", raw=True)
         run(*SUDO, "/usr/pkg/sbin/exfatfsck", "-n", device)
         self.close()

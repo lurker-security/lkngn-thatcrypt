@@ -724,7 +724,6 @@ endif
 endif
 
 ifeq "$(PLATFORM)" "NetBSD"
-PREFIX ?= /usr/local
 .PHONY: install
 install:
 	@test -x "$(APPNAME)" || { echo "Build $(APPNAME) before installing it" >&2; exit 1; }
