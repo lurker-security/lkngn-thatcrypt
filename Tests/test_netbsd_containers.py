@@ -365,6 +365,36 @@ class Containers(unittest.TestCase):
             self.assertEqual(path.read_bytes(), data)
             self.close()
 
+    def test_header_backups(self):
+        self.create("--filesystem=FFS1")
+        self.open()
+        path = self.mnt / "message"
+        data = os.urandom(4097)
+        path.write_bytes(data)
+        self.close()
+
+        backup = self.work / "header backup"
+        options = ["--hash=sha512", "--random-source=/dev/urandom"]
+        credentials = PASSWORD + b"\n1\n"
+        run(self.binary, "--backup-headers", self.volume, *options,
+            password=credentials + b"\nn\ny\n" + os.fsencode(backup))
+        self.assertEqual(backup.stat().st_size, 128 * 1024)
+        self.assertEqual(backup.stat().st_mode & 0o077, 0)
+
+        # Each restore writes a fresh primary header for the same payload.
+        internal = b"1\n" + credentials
+        external = b"2\ny\n" + os.fsencode(backup) + b"\n" + credentials
+        for answers in (internal, external):
+            with self.volume.open("rb") as stream:
+                header = stream.read(512)
+            run(self.binary, "--restore-headers", self.volume, *options, password=answers)
+            with self.volume.open("rb") as stream:
+                self.assertNotEqual(stream.read(512), header)
+            for mode in ("ro", "ro,headerbak"):
+                self.open("--mount-options=" + mode)
+                self.assertEqual(path.read_bytes(), data)
+                self.close()
+
     def test_failed_open(self):
         self.create("--filesystem=none")
         digest = hashlib.sha256(self.volume.read_bytes()).digest()
