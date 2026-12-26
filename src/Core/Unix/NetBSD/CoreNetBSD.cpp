@@ -24,6 +24,7 @@ namespace VeraCrypt
 	public:
 		// File containers only. Do not probe raw host disks for volumes.
 		HostDeviceList GetHostDevices (bool pathListOnly) const override { return HostDeviceList(); }
+		bool IsMountPointAvailable (const DirectoryPath &mountPoint) const override;
 		shared_ptr <VolumeInfo> MountVolume (MountOptions &options) override;
 		shared_ptr <VolumeInfo> DismountVolume (shared_ptr <VolumeInfo> volume, bool ignoreOpenFiles, bool syncVolumeInfo) override;
 
@@ -146,6 +147,18 @@ namespace VeraCrypt
 				result.push_back (fs);
 		}
 		return result;
+	}
+
+	bool CoreNetBSD::IsMountPointAvailable (const DirectoryPath &mountPoint) const
+	{
+		// Automatic directories are removed on close. Skip existing paths,
+		// including empty directories and dangling links, during slot selection.
+		if (GetDefaultMountPointSlot (mountPoint) != 0)
+		{
+			struct stat st;
+			return lstat (string (mountPoint).c_str(), &st) == -1 && errno == ENOENT;
+		}
+		return CoreUnix::IsMountPointAvailable (mountPoint);
 	}
 
 	static string DetectFilesystem (const DevicePath &device)

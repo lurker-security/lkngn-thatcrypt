@@ -183,6 +183,28 @@ class Containers(unittest.TestCase):
         self.open()
         self.close()
 
+    def test_automatic_directories(self):
+        self.create()
+        existing = self.work / "auto1"
+        existing.mkdir()
+        (self.work / "auto2").symlink_to("missing")
+        # Keep the entire default mount namespace inside the test directory.
+        cli = [*SUDO, "/usr/bin/env", f"VERACRYPT_MOUNT_PREFIX={self.work}/auto",
+               self.binary, "--non-interactive"]
+        run(*cli, "--mount", *AUTH, "--protect-hidden=no", self.volume,
+            password=PASSWORD)
+        try:
+            target = self.work / "auto3"
+            self.assertTrue(target.is_mount())
+            self.assertIn(str(target), run(*cli, "--list", "--slot=3"))
+            self.assertEqual(target.stat().st_uid, os.geteuid())
+        finally:
+            run(*cli, "--unmount", self.volume)
+        self.assertTrue(existing.is_dir())
+        self.assertTrue((self.work / "auto2").is_symlink())
+        self.assertFalse(target.exists())
+        self.assertEqual(devices(), self.before)
+
     def test_ufs2(self):
         self.create("--filesystem=UFS2")
         self.check_ffs(2)

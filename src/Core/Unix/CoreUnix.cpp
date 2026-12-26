@@ -350,7 +350,12 @@ namespace VeraCrypt
 
 			// Delete mount directory if a default path has been used
 			if (GetDefaultMountPointSlot (mountedVolume->MountPoint) != 0)
+#ifdef TC_NETBSD
+				// A nonempty directory must not prevent vnd and PUFFS teardown.
+				rmdir (string (mountedVolume->MountPoint).c_str());
+#else
 				mountedVolume->MountPoint.Delete();
+#endif
 		}
 
 		try
@@ -1479,7 +1484,12 @@ namespace VeraCrypt
 					ValidateMountPoint (*options.MountPoint);
 
 #ifndef TC_MACOSX
+#ifdef TC_NETBSD
+					// Reserve the path with mkdir even if it appeared since slot selection.
+					if (GetDefaultMountPointSlot (*options.MountPoint) != 0)
+#else
 					if (GetDefaultMountPointSlot (*options.MountPoint) != 0 && !options.MountPoint->IsDirectory())
+#endif
 					{
 						Directory::Create (*options.MountPoint);
 						mountDirCreated = true;
@@ -1504,7 +1514,7 @@ namespace VeraCrypt
 			catch (...)
 			{
 				if (mountDirCreated)
-					remove (mountPoint.c_str());
+					rmdir (mountPoint.c_str());
 				throw;
 			}
 
