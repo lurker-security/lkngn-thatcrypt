@@ -721,6 +721,16 @@ endif
 
 endif
 
+ifeq "$(PLATFORM)" "NetBSD"
+PREFIX ?= /usr/local
+.PHONY: install
+install:
+	@test -x "$(APPNAME)" || { echo "Build $(APPNAME) before installing it" >&2; exit 1; }
+	install -d -m 755 "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)"
+	install -m 755 "$(APPNAME)" "$(DESTDIR)$(PREFIX)/bin/$(APPNAME)"
+	install -m 644 "$(BASE_DIR)/License.txt" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)/License.txt"
+endif
+
 ifeq "$(PLATFORM)" "FreeBSD"
 prepare: $(APPNAME)
 	rm -fr $(BASE_DIR)/Setup/FreeBSD/usr
