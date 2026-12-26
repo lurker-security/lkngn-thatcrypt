@@ -298,6 +298,35 @@ class Containers(unittest.TestCase):
         self.assertEqual(path.read_bytes(), data)
         self.close()
 
+    def test_change_keyfiles(self):
+        keyfile = self.work / "test key"
+        self.vc("--create-keyfile", keyfile, "--random-source=/dev/urandom")
+        self.assertGreater(keyfile.stat().st_size, 0)
+        self.assertEqual(keyfile.stat().st_mode & 0o077, 0)
+        auth = ["--stdin", "--pim=1", "--hash=sha512", f"--keyfiles={keyfile}"]
+        self.create("--filesystem=FFS2", auth=auth)
+        self.vc("--mount", *AUTH, "--protect-hidden=no", self.volume, self.mnt,
+                password=PASSWORD, fail=True)
+        self.assertEqual(devices(), self.before)
+        self.open(auth=auth)
+        data = os.urandom(16387)
+        path = self.mnt / "payload"
+        path.write_bytes(data)
+        self.close()
+
+        updated = b"Replacement disposable password only"
+        self.vc("--change", self.volume, *auth, "--new-keyfiles=", "--new-pim=2",
+                "--new-hash=sha256", "--new-password=" + updated.decode(),
+                "--random-source=/dev/urandom", password=PASSWORD)
+        self.vc("--mount", *auth, "--protect-hidden=no", self.volume, self.mnt,
+                password=PASSWORD, fail=True)
+        self.assertEqual(devices(), self.before)
+        new_auth = ["--stdin", "--pim=2", "--hash=sha256", "--keyfiles="]
+        for options in ("ro", "ro,headerbak"):
+            self.open("--mount-options=" + options, auth=new_auth, password=updated)
+            self.assertEqual(path.read_bytes(), data)
+            self.close()
+
     def test_failed_open(self):
         self.create("--filesystem=none")
         digest = hashlib.sha256(self.volume.read_bytes()).digest()
