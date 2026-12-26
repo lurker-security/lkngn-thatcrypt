@@ -738,6 +738,7 @@ endif
 	install -m 755 "$(APPNAME)" "$(DESTDIR)$(PREFIX)/bin/$(APPNAME)"
 	install -d -m 755 "$(DESTDIR)$(PREFIX)/man/man1"
 	install -m 644 "$(BASE_DIR)/Build/NetBSD/thatcrypt.1" "$(DESTDIR)$(PREFIX)/man/man1/$(APPNAME).1"
+	install -m 644 "$(BASE_DIR)/Build/NetBSD/README.md" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)/README.md"
 	install -m 644 "$(BASE_DIR)/License.txt" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)/License.txt"
 ifdef EXFAT_BUILD
 	install -d -m 755 "$(DESTDIR)$(PREFIX)/libexec/$(APPNAME)"

@@ -1,3 +1,24 @@
+# ThatCrypt for NetBSD
+
+ThatCrypt is a command-line port of VeraCrypt for NetBSD. It creates, opens
+and closes encrypted file containers. FFSv1 is the default. FFSv2, FAT and
+optional exFAT are also supported. The NetBSD build excludes the GUI.
+
+**[Build, install and test ThatCrypt on NetBSD](src/Build/NetBSD/README.md)**
+
+```sh
+thatcrypt --create --size=256M --filesystem=FFS2 vault.hc
+mkdir -m 700 vault
+thatcrypt vault.hc vault
+thatcrypt --list
+thatcrypt --unmount vault.hc
+```
+
+Run `man thatcrypt` for the NetBSD manual. The instructions below cover the
+upstream source tree and other platforms.
+
+# Upstream VeraCrypt README
+
 This archive contains the source code of VeraCrypt.
 It is based on the original TrueCrypt 7.1a with security enhancements and modifications.
 
