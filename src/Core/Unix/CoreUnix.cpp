@@ -1295,6 +1295,12 @@ namespace VeraCrypt
 
 	shared_ptr <VolumeInfo> CoreUnix::MountVolume (MountOptions &options)
 	{
+#ifdef TC_NETBSD
+		// The NetBSD mount table uses the canonical directory. Check and
+		// mount that same path so a symlink cannot hide an occupied target.
+		if (!options.NoFilesystem && options.MountPoint && !options.MountPoint->IsEmpty())
+			options.MountPoint.reset (new DirectoryPath (ResolveMountPoint (*options.MountPoint)));
+#endif
 		CoalesceSlotNumberAndMountPoint (options);
 
 		if (IsVolumeMounted (*options.Path))

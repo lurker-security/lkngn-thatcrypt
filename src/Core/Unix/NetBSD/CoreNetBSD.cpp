@@ -295,6 +295,16 @@ namespace VeraCrypt
 		shared_ptr <VolumeInfo> current = GetMountedVolume (volume->Path);
 		if (!current || current->SerialInstanceNumber != volume->SerialInstanceNumber)
 			throw ParameterIncorrect (SRC_POS);
+		if (!current->MountPoint.IsEmpty())
+		{
+			// An external mount may have covered the original filesystem.
+			// umount by path would otherwise act on the topmost one.
+			struct statvfs fs;
+			const string target = current->MountPoint;
+			throw_sys_sub_if (statvfs (target.c_str(), &fs) == -1, target);
+			if (target != fs.f_mntonname || string (current->VirtualDevice) != fs.f_mntfromname)
+				throw MountPointUnavailable (SRC_POS);
+		}
 		return CoreUnix::DismountVolume (current, ignoreOpenFiles, syncVolumeInfo);
 	}
 

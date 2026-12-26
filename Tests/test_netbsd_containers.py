@@ -254,6 +254,41 @@ class Containers(unittest.TestCase):
             stream.write("still mounted")
         self.close()
 
+    def test_mount_directory_alias(self):
+        self.create()
+        other = self.work / "second.hc"
+        shutil.copyfile(self.volume, other)
+        alias = self.work / "alias"
+        alias.symlink_to(self.mnt)
+        self.open()
+        marker = self.mnt / "marker"
+        marker.touch()
+        mounted = devices()
+        self.vc("--mount", *AUTH, "--protect-hidden=no", other, alias,
+                password=PASSWORD, fail=True)
+        self.assertEqual(devices(), mounted)
+        self.assertTrue(marker.exists())
+        self.assertIn(str(self.volume), self.vc("--list", alias))
+        self.vc("--unmount", alias)
+        self.assertFalse(self.mnt.is_mount())
+        self.assertEqual(devices(), self.before)
+
+    def test_covered_mount(self):
+        self.create()
+        self.open()
+        original = self.mnt.stat().st_dev
+        run(*SUDO, "/sbin/mount_tmpfs", "-s", "1M", "tmpfs", self.mnt)
+        covering = self.mnt.stat().st_dev
+        try:
+            self.assertNotEqual(covering, original)
+            self.vc("--unmount", self.volume, fail=True)
+            self.assertEqual(self.mnt.stat().st_dev, covering)
+        finally:
+            if covering != original and self.mnt.stat().st_dev == covering:
+                run(*SUDO, "/sbin/umount", self.mnt)
+        self.assertEqual(self.mnt.stat().st_dev, original)
+        self.close()
+
     def test_busy_image(self):
         self.create("--filesystem=none")
         other = self.work / "second.hc"

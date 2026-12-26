@@ -908,6 +908,20 @@ namespace VeraCrypt
 		{
 			pathFilter = mountedVolumeSpec;
 			pathFilter.Normalize (wxPATH_NORM_ABSOLUTE | wxPATH_NORM_DOTS);
+#ifdef TC_NETBSD
+			// A mount directory can be supplied through a symlink. Preserve
+			// the original name for file containers, including renamed ones.
+			const DirectoryPath directory (pathFilter.GetFullPath().ToStdWstring());
+			if (directory.IsDirectory())
+			{
+				char *resolved = realpath (string (directory).c_str(), nullptr);
+				if (resolved)
+				{
+					finally_do_arg (char *, resolved, { free (finally_arg); });
+					pathFilter = StringConverter::ToWide (resolved);
+				}
+			}
+#endif
 		}
 		else
 		{
