@@ -3,7 +3,8 @@
 
 Run after building VeraCrypt: python3 Tests/test_backup_header_retry.py
 --build-dir may point to another matching build's src directory. Requires a C++11
-compiler and Python 3 on macOS or Linux; no GUI, mounted volumes or sudo needed.
+compiler and Python 3 on macOS or Linux, or C++14 on NetBSD (CLI only).
+No GUI, mounted volumes or sudo needed.
 The real option, credential and exception types are linked from that build.
 """
 
@@ -126,6 +127,7 @@ public:
     shared_ptr<VolumeInfo> MountVolumeAndHandleProtectionError (MountOptions &, bool &) const;
     shared_ptr<VolumeInfo> MountVolume (MountOptions &, bool) const;
 };
+#ifndef TC_NO_GUI
 class GraphicUserInterface : public UserInterface {
 public:
     shared_ptr<VolumeInfo> MountVolumeAndHandleProtectionError (MountOptions &, bool &) const;
@@ -160,11 +162,15 @@ public:
     }
 };
 
+#endif
+
 // PRODUCTION_METHODS
 
 static shared_ptr<VolumeInfo> Mount (bool gui, MountOptions &options, bool cached = false) {
     try {
+#ifndef TC_NO_GUI
         if (gui) return GraphicUserInterface().MountVolumeInternal (options, cached, false, false);
+#endif
         return TextUserInterface().MountVolume (options, cached);
     } catch (...) { State.Error = std::current_exception(); }
     return shared_ptr<VolumeInfo>();
@@ -271,6 +277,9 @@ int main (int argc, char **argv) {
     if (argc != 2) return 2;
     int failures = 0;
     for (bool gui : {false, true}) {
+#ifdef TC_NO_GUI
+        if (gui) continue;
+#endif
         try { VeraCrypt::Run (gui, argv[1]); }
         catch (const std::exception &e) {
             std::cerr << (gui ? "GUI: " : "CLI: ") << e.what() << '\n';
@@ -288,11 +297,14 @@ def main():
     parser.add_argument("--build-dir", type=Path, default=ROOT / "src")
     parser.add_argument("--legacy-gcc", action="store_true", help="Exercise the GCC 4.4 mount callbacks with the current compiler")
     args = parser.parse_args()
+    netbsd = sys.platform.startswith("netbsd")
     methods = []
     for filename, start, end in (
         ("TextUserInterface.cpp", "\tshared_ptr <VolumeInfo> TextUserInterface::MountVolume (", "\tbool TextUserInterface::OnInit"),
         ("GraphicUserInterface.cpp", "\tshared_ptr <VolumeInfo> GraphicUserInterface::MountVolumeInternal (", "\tvoid GraphicUserInterface::OnAutoDismountAllEvent"),
     ):
+        if netbsd and filename == "GraphicUserInterface.cpp":
+            continue
         source = (ROOT / "src/Main" / filename).read_text()
         helper_start = source.index("\tshared_ptr <VolumeInfo> " + filename[:-4] + "::MountVolumeAndHandleProtectionError (")
         helper_end = source.index("\n#endif", helper_start)
@@ -307,12 +319,16 @@ def main():
         work = Path(temporary)
         unit = work / "backup_retry.cpp"
         unit.write_text(HARNESS.replace("// PRODUCTION_METHODS", "\n".join(methods)))
-        command = shlex.split(os.environ.get("CXX", "c++")) + ["-std=c++11", "-DTC_UNIX"]
-        command += ["-DTC_MACOSX"] if sys.platform == "darwin" else ["-DTC_LINUX"]
+        command = shlex.split(os.environ.get("CXX", "c++")) + ["-DTC_UNIX"]
+        if netbsd:
+            command += ["-std=gnu++14", "-DTC_NETBSD", "-DTC_BSD", "-DTC_NO_GUI"]
+            libraries = ["-Wl,--gc-sections", "-pthread", "-lutil", "-lexecinfo"]
+        else:
+            command += ["-std=c++11", "-DTC_MACOSX" if sys.platform == "darwin" else "-DTC_LINUX"]
+            libraries = ["-Wl,-dead_strip"] if sys.platform == "darwin" else ["-Wl,--gc-sections", "-pthread", "-ldl"]
         command += ["-I" + str(ROOT / p) for p in ("src", "src/Crypto", "src/Crypto/Argon2/include")]
         command += [str(unit)] + [str(args.build_dir.resolve() / p) for p in ("Core/Core.a", "Volume/Volume.a", "Platform/Platform.a")]
-        command += ["-Wl,-dead_strip"] if sys.platform == "darwin" else ["-Wl,--gc-sections", "-pthread", "-ldl"]
-        command += ["-o", str(work / "backup_retry")]
+        command += libraries + ["-o", str(work / "backup_retry")]
         subprocess.run(command, check=True, timeout=120)
         volume = work / "volume.hc"
         volume.touch()
