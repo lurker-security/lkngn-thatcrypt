@@ -1,0 +1,157 @@
+.Dd December 27, 2026
+.Dt THATCRYPT 1
+.Os
+.Sh NAME
+.Nm thatcrypt
+.Nd create, mount and close VeraCrypt file containers on NetBSD
+.Sh SYNOPSIS
+.Nm
+.Fl Fl create
+.Fl Fl size Ns = Ns Ar size
+.Op Fl Fl filesystem Ns = Ns Ar type
+.Ar container
+.Nm
+.Op Fl Fl mount-options Ns = Ns Ar options
+.Op Fl Fl filesystem Ns = Ns Ar type
+.Ar container
+.Op Ar directory
+.Nm
+.Fl Fl list
+.Op Ar container
+.Nm
+.Fl Fl volume-properties
+.Ar container
+.Nm
+.Fl Fl unmount
+.Op Ar container
+.Nm
+.Fl Fl help
+.Sh DESCRIPTION
+.Nm
+opens encrypted files in the VeraCrypt volume format.
+It prompts for missing options in the terminal.
+Run it as the user who will use the files.
+Mounting and unmounting require root privileges, which
+.Nm
+can obtain through
+.Xr sudo 8 .
+.Pp
+The volume service presents a decrypted image through
+.Xr puffs 4
+and attaches a free
+.Xr vnd 4
+device.
+The selected file system is mounted on that device.
+Use
+.Fl Fl unmount
+to close the file system, device and volume service together.
+Close open files and leave the mount directory before unmounting.
+.Sh COMMANDS
+.Bl -tag -width Ds
+.It Fl c , Fl Fl create Ar container
+Create an encrypted file.
+Use
+.Fl Fl size Ns = Ns Ar size
+to specify the total file size in bytes or with a binary suffix such as
+.Cm M
+or
+.Cm G .
+The default file system is FFSv1.
+.It Op Fl Fl mount
+Open the given container.
+Pass an empty directory or accept the suggested mount point.
+.It Fl l , Fl Fl list
+List the container path, virtual device and mount point.
+.It Fl Fl volume-properties
+Show details of an open container, including its encryption algorithm,
+key derivation function and read-only status.
+.It Fl u , Fl Fl unmount
+Close the specified container.
+Omitting the path requests that all listed volumes be closed.
+.It Fl C , Fl Fl change
+Change the password, keyfiles, PIM or key derivation function of a closed
+container.
+.It Fl Fl test
+Run the built-in algorithm tests.
+.It Fl Fl help
+Show the complete option list and the procedure for hidden volumes.
+.El
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl Fl filesystem Ns = Ns Ar type
+Create or mount
+.Cm FFS1 Pq Cm UFS1 ,
+.Cm FFS2 Pq Cm UFS2 ,
+.Cm FAT Pq Cm msdos
+or
+.Cm exFAT .
+Creation with exFAT requires the pkgsrc fuse-exfat formatter.
+Mounting exFAT requires the optional ThatCrypt helper.
+Use
+.Cm none
+to skip formatting during creation or to open the virtual device alone.
+Omit the option or use
+.Cm auto
+when mounting to detect the file system.
+.It Fl m , Fl Fl mount-options Ns = Ns Ar options
+Use a comma-separated list.
+.Cm ro
+opens the volume, virtual device and file system read-only.
+.Cm headerbak
+uses the embedded backup header.
+.Cm timestamp
+leaves changes to the container's modification time in place.
+.It Fl Fl keyfiles Ns = Ns Ar paths
+Use a comma-separated list of keyfiles.
+An empty value selects no keyfiles.
+.It Fl Fl pim Ns = Ns Ar number
+Select the personal iterations multiplier.
+Zero selects the default.
+.It Fl Fl random-source Ns = Ns Ar file
+Use bytes from the given source for the random pool instead of prompting
+for random keystrokes.
+.It Fl Fl non-interactive Fl Fl stdin
+Read the volume password from the first line of standard input.
+Supply the other required options on the command line.
+With
+.Fl Fl change
+this reads the current password only.
+Avoid passing passwords as command arguments, which can appear in process
+listings and shell history.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa /mnt/thatcrypt Ns Ar N
+Default mount directory for slot
+.Ar N .
+.It Pa /usr/local/libexec/thatcrypt/mount.exfat
+Optional exFAT mount helper under the default installation prefix.
+.It Pa /usr/pkg/sbin/mkexfatfs
+Optional exFAT formatter.
+.El
+.Sh EXAMPLES
+Create a 256 MiB FFSv2 container, mount it, inspect the virtual device
+and close it.
+.Bd -literal -offset indent
+thatcrypt --create --size=256M --filesystem=FFS2 vault.hc
+mkdir -m 700 vault
+thatcrypt vault.hc vault
+thatcrypt --list vault.hc
+thatcrypt --unmount vault.hc
+.Ed
+.Pp
+Open a container read-only using the embedded backup header.
+.Bd -literal -offset indent
+thatcrypt --mount-options=ro,headerbak vault.hc vault
+.Ed
+.Sh SEE ALSO
+.Xr puffs 4 ,
+.Xr vnd 4 ,
+.Xr mount 8 ,
+.Xr newfs 8 ,
+.Xr vndconfig 8
+.Sh CAVEATS
+This port targets file containers.
+System encryption and automatic disk scanning are unavailable.
+When opening an outer volume with a hidden volume, enable hidden volume
+protection or use read-only mode.
