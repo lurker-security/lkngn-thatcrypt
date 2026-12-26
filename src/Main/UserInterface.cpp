@@ -1616,10 +1616,15 @@ const FileManager fileManagers[] = {
 					" Create a new keyfile containing pseudo-random data.\n"
 					"\n"
 					"-C, --change [VOLUME_PATH]\n"
+#ifdef TC_NETBSD
+					" Change the password, keyfiles, PIM or key derivation function. Specify\n"
+					" the current KDF with --hash and the replacement with --new-hash.\n"
+#else
 					" Change a password and/or keyfile(s) of a volume. Most options are requested\n"
 					" from the user if not specified on command line. KDF hash\n"
 					" algorithm can be changed with option --hash. See also options -k,\n"
 					" --new-keyfiles, --new-password, -p, --random-source.\n"
+#endif
 					"\n"
 					"-u, --unmount [MOUNTED_VOLUME]\n"
 					" Unmount a mounted volume. If MOUNTED_VOLUME is not specified, all\n"
@@ -1804,9 +1809,15 @@ const FileManager fileManagers[] = {
 					"-m, --mount-options=OPTION1[,OPTION2,OPTION3,...]\n"
 					" Specifies comma-separated mount options for a VeraCrypt volume:\n"
 					"  headerbak: Use backup headers when mounting a volume.\n"
+#ifdef TC_NETBSD
+					"  nokernelcrypto: Accepted for compatibility. NetBSD uses user-space crypto.\n"
+#else
 					"  nokernelcrypto: Do not use kernel cryptographic services.\n"
+#endif
 					"  readonly|ro: Mount volume as read-only.\n"
+#ifndef TC_NETBSD
 					"  system: Mount partition using system encryption.\n"
+#endif
 					"  timestamp|ts: Do not restore host-file modification timestamp when a volume\n"
 					"   is unmounted (note that the operating system under certain circumstances\n"
 					"   does not alter host-file timestamps, which may be mistakenly interpreted\n"
@@ -1830,6 +1841,13 @@ const FileManager fileManagers[] = {
 					"--new-pim=PIM\n"
 					" Specifies a new PIM. This option can only be used with command -C.\n"
 					"\n"
+#ifdef TC_NETBSD
+					"--non-interactive --stdin\n"
+					" Read the volume password from the first line of standard input. Supply\n"
+					" the remaining options on the command line. Omit --password. For --change\n"
+					" this reads the current password only.\n"
+					"\n"
+#endif
 					"-p, --password=PASSWORD\n"
 					" Use specified password to mount/open a volume. An empty password can also be\n"
 					" specified (-p \"\"). Note that passing a password on the command line is\n"

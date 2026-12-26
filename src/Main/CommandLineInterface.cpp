@@ -541,8 +541,10 @@ namespace VeraCrypt
 					ArgMountOptions.NoKernelCrypto = true;
 				else if (token == L"readonly" || token == L"ro")
 					ArgMountOptions.Protection = VolumeProtection::ReadOnly;
+#ifndef TC_NETBSD
 				else if (token == L"system")
 					ArgMountOptions.PartitionInSystemEncryptionScope = true;
+#endif
 				else if (token == L"timestamp" || token == L"ts")
 					ArgMountOptions.PreserveTimestamps = false;
 #ifdef TC_LINUX

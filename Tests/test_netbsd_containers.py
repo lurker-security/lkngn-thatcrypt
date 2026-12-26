@@ -45,9 +45,14 @@ def devices():
 class Console(unittest.TestCase):
     def test_console_only(self):
         self.assertIn("ThatCrypt", run(self.binary, "--version"))
-        self.assertIn("thatcrypt --create", run(self.binary, "--help"))
+        help_text = run(self.binary, "--help")
+        self.assertIn("thatcrypt --create", help_text)
+        self.assertIn("--non-interactive --stdin", help_text)
+        self.assertNotIn("system: Mount partition", help_text)
         for option in ("--explore", "--background-task"):
             run(self.binary, option, "--version", fail=True)
+        output = run(self.binary, "--list", "--mount-options=system", fail=True)
+        self.assertIn("Unknown option: system", output)
         libraries = run("/usr/bin/ldd", self.binary)
         self.assertNotRegex(libraries, r"-l(?:X11|gtk|wx_gtk|fuse|refuse|perfuse)")
         # Standalone launcher names used by the graphical filesystem checker.
