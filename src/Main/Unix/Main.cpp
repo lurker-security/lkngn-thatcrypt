@@ -12,6 +12,9 @@
 
 #include "System.h"
 #include <sys/mman.h>
+#ifdef TC_NETBSD
+#include <langinfo.h>
+#endif
 
 #include "Platform/Platform.h"
 #include "Platform/SystemLog.h"
@@ -123,6 +126,13 @@ int main (int argc, char **argv)
 		}
 
 		Application::SetExitCode (1);
+
+#ifdef TC_NETBSD
+		// CoreUnix selects UTF-8 for the C locale. wxEntry otherwise reads
+		// the environment again and decodes UTF-8 paths as single bytes.
+		if (strcmp (nl_langinfo (CODESET), "UTF-8") == 0)
+			wxConvLocal = wxCSConv (wxFONTENCODING_UTF8);
+#endif
 
 		// Start application
 		if (::wxEntry (argc, argv) == 0)

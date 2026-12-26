@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 PASSWORD = b"Disposable NetBSD test volume only"
@@ -238,6 +239,22 @@ class Containers(unittest.TestCase):
         self.binary = "./" + os.path.relpath(self.binary)
         self.create("--filesystem=FFS2")
         self.open()
+        self.close()
+
+    @patch.dict(os.environ, LC_ALL="C", LANG="C")
+    def test_utf8_paths_in_c_locale(self):
+        self.volume = self.work / "Tệp 共有.hc"
+        self.mnt = self.work / "điểm gắn"
+        self.mnt.mkdir()
+        self.create("--filesystem=FFS2")
+        self.assertTrue(self.volume.is_file())
+        self.open()
+        self.assertIn(str(self.volume), self.vc("--list", self.mnt))
+        path = self.mnt / "đã mở"
+        path.write_bytes(b"test")
+        self.close()
+        self.open("--mount-options=ro")
+        self.assertEqual(path.read_bytes(), b"test")
         self.close()
 
     def test_automatic_directories(self):
