@@ -1490,8 +1490,9 @@ namespace VeraCrypt
 				throw;
 			}
 
-#ifndef TC_MACOSX
-			// set again correct ownership of the mount point to avoid any issues
+#if !defined (TC_MACOSX) && !defined (TC_NETBSD)
+			// On NetBSD this would change the owner of the FFS root inode
+			// inside the container each time it is mounted at a default path.
 			if (!options.NoFilesystem && options.MountPoint)
 			{
 				mountPoint = *options.MountPoint;
