@@ -922,43 +922,14 @@ namespace VeraCrypt
 			{
 				try
 				{
-					// Test for read beyond the end of the volume
-					const uint64 volumeSize = FuseService::GetVolumeSize();
 					if (offset < 0)
 						return -EINVAL;
-					if (static_cast <uint64> (offset) >= volumeSize || size == 0)
-						return 0;
-					if (size > volumeSize - offset)
-						size = volumeSize - offset;
-
-					size_t sectorSize = FuseService::GetVolumeSectorSize();
-					if (size % sectorSize != 0 || offset % sectorSize != 0)
-					{
-						// Support for non-sector-aligned read operations is required by some loop device tools
-						// which may analyze the volume image before attaching it as a device
-
-						uint64 alignedOffset = offset - (offset % sectorSize);
-						uint64 alignedSize = size + (offset % sectorSize);
-
-						if (alignedSize % sectorSize != 0)
-							alignedSize += sectorSize - (alignedSize % sectorSize);
-
-						SecureBuffer alignedBuffer (alignedSize);
-
-						FuseService::ReadVolumeSectors (alignedBuffer, alignedOffset);
-						BufferPtr ((uint8 *) buf, size).CopyFrom (alignedBuffer.GetRange (offset % sectorSize, size));
-					}
-					else
-					{
-						FuseService::ReadVolumeSectors (BufferPtr ((uint8 *) buf, size), offset);
-					}
+					return FuseService::ReadVolumeData (BufferPtr ((uint8 *) buf, size), offset);
 				}
 				catch (MissingVolumeData&)
 				{
 					return 0;
 				}
-
-				return size;
 			}
 
 			if (strcmp (path, FuseService::GetControlPath()) == 0)
@@ -1473,6 +1444,30 @@ namespace VeraCrypt
 		}
 #endif
 		return serialInstanceNumber;
+	}
+
+	// Both FUSE and NetBSD PUFFS can issue unaligned reads or read past EOF.
+	size_t FuseService::ReadVolumeData (const BufferPtr &buffer, uint64 byteOffset)
+	{
+		const uint64 volumeSize = GetVolumeSize();
+		if (byteOffset >= volumeSize || !buffer.Size())
+			return 0;
+
+		const size_t size = static_cast <size_t> (min <uint64> (buffer.Size(), volumeSize - byteOffset));
+		const size_t sector = GetVolumeSectorSize();
+		const size_t prefix = byteOffset % sector;
+		if (prefix || size % sector)
+		{
+			const uint64 length = ((static_cast <uint64> (prefix) + size + sector - 1) / sector) * sector;
+			if (length > volumeSize - (byteOffset - prefix) || length > SIZE_MAX)
+				throw ParameterIncorrect (SRC_POS);
+			SecureBuffer aligned (length);
+			ReadVolumeSectors (aligned, byteOffset - prefix);
+			buffer.GetRange (0, size).CopyFrom (aligned.GetRange (prefix, size));
+		}
+		else
+			ReadVolumeSectors (buffer.GetRange (0, size), byteOffset);
+		return size;
 	}
 
 	void FuseService::ReadVolumeSectors (const BufferPtr &buffer, uint64 byteOffset)
