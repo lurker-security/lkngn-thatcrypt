@@ -88,6 +88,10 @@ Use `--random-source=/dev/urandom` to supply random bytes in place of the
 random typing prompt. If you omit the mount directory, accept the default
 to use the next free `/mnt/thatcryptN`.
 
+The C locale defaults to UTF-8 for paths. For names stored in a different
+encoding, select the matching locale before running ThatCrypt. If a command
+argument cannot be decoded, the CLI exits before acting on any volumes.
+
 | `--filesystem` | During creation | When opening |
 | --- | --- | --- |
 | Omitted | FFSv1 by default | Detect FFS, FAT or exFAT |
@@ -147,12 +151,17 @@ before and after each case. Keep other mount activity idle while it runs.
 ```sh
 src/Main/thatcrypt --test
 python3 Tests/test_volume_read.py --build-dir src --require-thread-pool
+python3 Tests/test_backup_header_retry.py --build-dir src
+python3 Tests/test_encryption_thread_pool_exceptions.py
+python3 Tests/test_encryption_thread_pool_lifecycle.py
 mkdir -p "$HOME/thatcrypt-test"
 TMPDIR="$HOME/thatcrypt-test" python3 Tests/test_netbsd_containers.py --binary src/Main/thatcrypt
 sudo "$(command -v python3)" Tests/test_stdin_password.py --veracrypt "$PWD/src/Main/thatcrypt" --require-locales
 ```
 
-Omit `--require-thread-pool` on single-CPU systems. Use a test directory
+The first four Python tests run without elevated privileges. They check
+known volume data, backup header retries, and worker failure and shutdown
+handling. Omit `--require-thread-pool` on single-CPU systems. Use a test directory
 with at least 5 GiB free for the sparse file cases. Install the optional
 helper under the default prefix to include the exFAT mount tests. After a
 default installation, omit `--binary` to test `/usr/local/bin/thatcrypt`.
