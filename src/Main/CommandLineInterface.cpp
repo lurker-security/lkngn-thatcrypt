@@ -100,7 +100,11 @@ namespace VeraCrypt
 #endif
 		parser.AddSwitch (L"",	L"export-token-keyfile",_("Export keyfile from token"));
 		parser.AddOption (L"",	L"filesystem",			_("Filesystem type"));
+#ifdef TC_NETBSD
+		parser.AddSwitch (L"f", L"force",				_("Allow overwriting an unused file"));
+#else
 		parser.AddSwitch (L"f", L"force",				_("Force mount/unmount/overwrite"));
+#endif
 #if !defined(TC_WINDOWS) && !defined(TC_MACOSX)
 		parser.AddOption (L"",	L"fs-options",			_("Filesystem mount options"));
 #endif

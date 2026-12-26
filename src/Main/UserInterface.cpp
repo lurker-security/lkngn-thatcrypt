@@ -1010,6 +1010,9 @@ namespace VeraCrypt
 		}
 		catch (VolumeHostInUse&)
 		{
+#ifdef TC_NETBSD
+			throw;
+#else
 			if (options.SharedAccessAllowed)
 				throw_err (LangString["FILE_IN_USE_FAILED"]);
 
@@ -1025,6 +1028,7 @@ namespace VeraCrypt
 			{
 				throw_err (LangString["FILE_IN_USE_FAILED"]);
 			}
+#endif
 		}
 
 		if (volume->MasterKeyVulnerable)
@@ -1745,8 +1749,12 @@ const FileManager fileManagers[] = {
 #endif
 					"\n"
 					"--force\n"
+#ifdef TC_NETBSD
+					" Allow overwriting an unused file. Mounted files remain locked.\n"
+#else
 					" Force mounting of a volume in use, unmounting of a volume in use, or\n"
 					" overwriting a file. Note that this option has no effect on some platforms.\n"
+#endif
 					"\n"
 #ifdef TC_LINUX
 					"--emergency-unmount\n"

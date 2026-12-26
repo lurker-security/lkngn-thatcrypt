@@ -265,6 +265,9 @@ namespace VeraCrypt
 	shared_ptr <VolumeInfo> CoreNetBSD::MountVolume (MountOptions &options)
 	{
 		MountLock lock;
+		// Two vnd instances would independently cache the same filesystem.
+		// Never bypass the backing file lock, even through a different name.
+		options.SharedAccessAllowed = false;
 		return CoreUnix::MountVolume (options);
 	}
 

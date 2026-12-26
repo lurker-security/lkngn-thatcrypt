@@ -209,6 +209,8 @@ class Containers(unittest.TestCase):
         self.open(raw=True)
         self.vc("--mount", *AUTH, "--protect-hidden=no", "--filesystem=none",
                 alias, password=PASSWORD, fail=True)
+        self.vc("--mount", *AUTH, "--protect-hidden=no", "--filesystem=none",
+                "--force", alias, password=PASSWORD, fail=True)
         self.vc("--create", alias, "--force", "--size=32M", "--volume-type=normal",
                 "--encryption=AES", "--filesystem=none", "--random-source=/dev/urandom",
                 *AUTH, password=PASSWORD, fail=True)
