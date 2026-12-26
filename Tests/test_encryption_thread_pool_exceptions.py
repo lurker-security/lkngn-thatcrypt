@@ -37,6 +37,9 @@ def build_test(build, sanitize, test_source, extra_sources=(), extra_flags=()):
     exe = build / Path(test_source).stem
     command = shlex.split(os.environ.get("CXX", "c++")) + [
         "-std=c++11", "-O2", "-g", "-pthread", "-ffunction-sections", "-fdata-sections",
+        # These tests supply a fake KDF. GCC can otherwise generate speculative
+        # calls to a real KDF whose backend is outside this standalone harness.
+        "-fno-devirtualize-speculatively",
         "-Wl,--gc-sections", "-DTC_UNIX", "-DTC_LINUX", "-DARGON2_NO_THREADS",
         "-D_FILE_OFFSET_BITS=64", "-I" + str(ROOT / "src"),
         "-I" + str(ROOT / "src/Crypto"), "-I" + str(ROOT / "src/Crypto/Argon2/include")]
