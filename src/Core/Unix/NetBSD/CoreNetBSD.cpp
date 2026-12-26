@@ -23,6 +23,7 @@ namespace VeraCrypt
 	public:
 		// File containers only. Do not probe raw host disks for volumes.
 		HostDeviceList GetHostDevices (bool pathListOnly) const override { return HostDeviceList(); }
+		shared_ptr <VolumeInfo> MountVolume (MountOptions &options) override;
 		shared_ptr <VolumeInfo> DismountVolume (shared_ptr <VolumeInfo> volume, bool ignoreOpenFiles, bool syncVolumeInfo) override;
 
 	protected:
@@ -233,8 +234,43 @@ namespace VeraCrypt
 			CheckVnd (volume->VirtualDevice, volume->AuxMountPoint, true);
 	}
 
+	// Serialize slot selection through publication of the vnd, and keep
+	// unmounts from acting on a partially initialized instance. A process
+	// record lock is not inherited by the forked PUFFS server.
+	class MountLock
+	{
+	public:
+		MountLock ()
+		{
+			const char *path = "/var/run/thatcrypt.lock";
+			Fd = open (path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+			throw_sys_sub_if (Fd == -1, path);
+			while (lockf (Fd, F_LOCK, 0) == -1)
+			{
+				if (errno == EINTR)
+					continue;
+				SystemException error (SRC_POS, path);
+				close (Fd);
+				throw error;
+			}
+		}
+		~MountLock () { close (Fd); }
+		MountLock (const MountLock &) = delete;
+		MountLock &operator= (const MountLock &) = delete;
+
+	private:
+		int Fd;
+	};
+
+	shared_ptr <VolumeInfo> CoreNetBSD::MountVolume (MountOptions &options)
+	{
+		MountLock lock;
+		return CoreUnix::MountVolume (options);
+	}
+
 	shared_ptr <VolumeInfo> CoreNetBSD::DismountVolume (shared_ptr <VolumeInfo> volume, bool ignoreOpenFiles, bool syncVolumeInfo)
 	{
+		MountLock lock;
 		shared_ptr <VolumeInfo> current = GetMountedVolume (volume->Path);
 		if (!current || current->SerialInstanceNumber != volume->SerialInstanceNumber)
 			throw ParameterIncorrect (SRC_POS);

@@ -7,6 +7,7 @@ containers, use a free vnd, and check that mount and vnd state are restored.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
@@ -171,6 +172,34 @@ class Containers(unittest.TestCase):
             self.assertIn(str(self.volume), self.vc("--list", self.volume))
             stream.write("still mounted")
         self.close()
+
+    def test_concurrent_mounts(self):
+        free = self.before[0].count("not in use")
+        if free < 2:
+            self.skipTest("need two free vnd devices")
+        self.create("--filesystem=none")
+        paths = [self.work / f"{i}.hc" for i in range(min(free, 4))]
+        for path in paths:
+            shutil.copyfile(self.volume, path)
+
+        def mount(path):
+            self.vc("--mount", *AUTH, "--filesystem=none", "--protect-hidden=no",
+                    path, password=PASSWORD)
+
+        with ThreadPoolExecutor(max_workers=len(paths)) as pool:
+            list(pool.map(mount, paths))
+        listings = [self.vc("--list", path) for path in paths]
+        self.assertEqual(len({line.split(":")[0] for line in listings}), len(paths))
+        self.assertEqual(len({line.split()[-2] for line in listings}), len(paths))
+        if len(paths) == free:
+            # An extra attachment attempt must leave existing mappings intact.
+            full = devices()
+            self.vc("--mount", *AUTH, "--filesystem=none", "--protect-hidden=no",
+                    self.volume, password=PASSWORD, fail=True)
+            self.assertEqual(devices(), full)
+        for path in paths:
+            self.vc("--unmount", path)
+        self.assertEqual(devices(), self.before)
 
     def test_container_alias(self):
         self.create("--filesystem=none")
