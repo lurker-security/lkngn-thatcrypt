@@ -1468,6 +1468,12 @@ namespace VeraCrypt
 		DevicePath loopDevice = sr.DeserializeString ("LoopDevice");
 
 		ScopeLock lock (OpenVolumeInfoMutex);
+#ifdef TC_NETBSD
+		// The privileged service may publish a vnd, then clear the mapping
+		// on detach. Never replace a live mapping or accept a loop device.
+		if (!loopDevice.IsEmpty() || (!OpenVolumeInfo.VirtualDevice.IsEmpty() && !virtualDevice.IsEmpty()))
+			throw ParameterIncorrect (SRC_POS);
+#endif
 		OpenVolumeInfo.VirtualDevice = virtualDevice;
 		OpenVolumeInfo.LoopDevice = loopDevice;
 	}

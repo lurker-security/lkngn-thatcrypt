@@ -14,6 +14,7 @@
 #include "Core/Unix/CoreUnix.h"
 #include "Core/Unix/CoreServiceProxy.h"
 #include "Driver/Fuse/FuseService.h"
+#include "Platform/SystemLog.h"
 #include "Platform/Unix/Process.h"
 
 namespace VeraCrypt
@@ -109,6 +110,19 @@ namespace VeraCrypt
 			throw_sys_sub_if (ioctl (fd, VNDIOCCLR, &config) == -1, raw);
 		}
 		return true;
+	}
+
+	static void DetachVnd (const DevicePath &device, const DirectoryPath &auxMountPoint)
+	{
+		CheckVnd (device, auxMountPoint, true);
+		// An open image can keep PUFFS busy after the vnd is released.
+		// Unprivileged --list callers cannot verify a reused unit via ioctl.
+		try { FuseService::SendAuxDeviceInfo (auxMountPoint, DevicePath()); }
+		catch (exception &e)
+		{
+			// Older services accept only one update. Still unmount the image.
+			SystemLog::WriteException (e);
+		}
 	}
 
 	MountedFilesystemList CoreNetBSD::GetMountedFilesystems (const DevicePath &device, const DirectoryPath &mountPoint) const
@@ -219,7 +233,7 @@ namespace VeraCrypt
 		}
 		catch (...)
 		{
-			CheckVnd (device, auxMountPoint, true);
+			DetachVnd (device, auxMountPoint);
 			throw;
 		}
 		return device;
@@ -235,7 +249,7 @@ namespace VeraCrypt
 	void CoreNetBSD::DismountNativeVolume (shared_ptr <VolumeInfo> volume) const
 	{
 		if (!volume->VirtualDevice.IsEmpty())
-			CheckVnd (volume->VirtualDevice, volume->AuxMountPoint, true);
+			DetachVnd (volume->VirtualDevice, volume->AuxMountPoint);
 	}
 
 	// Serialize slot selection through publication of the vnd, and keep

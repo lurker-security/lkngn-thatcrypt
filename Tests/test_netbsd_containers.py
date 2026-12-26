@@ -254,6 +254,25 @@ class Containers(unittest.TestCase):
             stream.write("still mounted")
         self.close()
 
+    def test_busy_image(self):
+        self.create("--filesystem=none")
+        other = self.work / "second.hc"
+        shutil.copyfile(self.volume, other)
+        device = self.open(raw=True)
+        # The vnd is released before the last open image handle can close.
+        with self.image().open("rb"):
+            self.vc("--unmount", self.volume, fail=True)
+            self.assertEqual(devices()[0], self.before[0])
+            self.assertNotIn(device, self.vc("--list", self.volume))
+            self.vc("--mount", *AUTH, "--protect-hidden=no", "--filesystem=none",
+                    other, password=PASSWORD)
+            other_listing = self.vc("--list", other)
+            self.assertIn(device, other_listing)
+        self.vc("--unmount", self.volume)
+        self.assertEqual(self.vc("--list", other), other_listing)
+        self.volume = other
+        self.close()
+
     def test_container_timestamps(self):
         self.create()
         os.utime(self.volume, ns=(1670000000123456789, 1670000000987654321))

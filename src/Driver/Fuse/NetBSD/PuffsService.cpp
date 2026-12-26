@@ -123,7 +123,7 @@ namespace VeraCrypt
 				ConstBufferPtr buffer (data, *remaining);
 				if (cookie == &Image)
 					FuseService::WriteVolumeSectors (buffer, offset);
-				else if (cookie == &Device && offset == 0 && *remaining <= Device.Size && !FuseService::AuxDeviceInfoReceived())
+				else if (cookie == &Device && offset == 0 && *remaining <= Device.Size)
 					FuseService::ReceiveAuxDeviceInfo (buffer);
 				else
 					return EACCES;
