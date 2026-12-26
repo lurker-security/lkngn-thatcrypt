@@ -724,12 +724,24 @@ endif
 endif
 
 ifeq "$(PLATFORM)" "NetBSD"
+ifneq "$(EXFAT_DIR)" ""
+EXFAT_BUILD := $(if $(filter /%,$(EXFAT_DIR)),$(EXFAT_DIR),$(BASE_DIR)/$(EXFAT_DIR))
+endif
 .PHONY: install
 install:
 	@test -x "$(APPNAME)" || { echo "Build $(APPNAME) before installing it" >&2; exit 1; }
+ifdef EXFAT_BUILD
+	@test -x "$(EXFAT_BUILD)/mount.exfat" && test -r "$(EXFAT_BUILD)/exfat-COPYING" || \
+		{ echo "Run Build/build_exfat_netbsd.sh $(EXFAT_DIR) before installing the helper" >&2; exit 1; }
+endif
 	install -d -m 755 "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)"
 	install -m 755 "$(APPNAME)" "$(DESTDIR)$(PREFIX)/bin/$(APPNAME)"
 	install -m 644 "$(BASE_DIR)/License.txt" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)/License.txt"
+ifdef EXFAT_BUILD
+	install -d -m 755 "$(DESTDIR)$(PREFIX)/libexec/$(APPNAME)"
+	install -m 755 "$(EXFAT_BUILD)/mount.exfat" "$(DESTDIR)$(PREFIX)/libexec/$(APPNAME)/mount.exfat"
+	install -m 644 "$(EXFAT_BUILD)/exfat-COPYING" "$(DESTDIR)$(PREFIX)/share/doc/$(APPNAME)/exfat-COPYING"
+endif
 endif
 
 ifeq "$(PLATFORM)" "FreeBSD"
