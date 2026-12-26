@@ -129,7 +129,7 @@ public:
 class GraphicUserInterface : public UserInterface {
 public:
     shared_ptr<VolumeInfo> MountVolumeAndHandleProtectionError (MountOptions &, bool &) const;
-    shared_ptr<VolumeInfo> MountVolumeInternal (MountOptions &, bool, bool) const;
+    shared_ptr<VolumeInfo> MountVolumeInternal (MountOptions &, bool, bool, bool) const;
     int GetActiveWindow () const { return 0; }
     int GetTopWindow () const { return 0; }
     VolumePath SelectVolumeFile (int) const { throw std::runtime_error ("unexpected file dialog"); }
@@ -164,7 +164,7 @@ public:
 
 static shared_ptr<VolumeInfo> Mount (bool gui, MountOptions &options, bool cached = false) {
     try {
-        if (gui) return GraphicUserInterface().MountVolumeInternal (options, cached, false);
+        if (gui) return GraphicUserInterface().MountVolumeInternal (options, cached, false, false);
         return TextUserInterface().MountVolume (options, cached);
     } catch (...) { State.Error = std::current_exception(); }
     return shared_ptr<VolumeInfo>();
