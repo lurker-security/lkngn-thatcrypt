@@ -17,7 +17,7 @@
 #include <memory>
 #include "SharedVal.h"
 
-#ifdef nullptr
+#if defined(nullptr) || __cplusplus >= 201103L
 
 namespace VeraCrypt
 {
@@ -27,8 +27,8 @@ namespace VeraCrypt
 
 #ifdef VC_USE_NATIVE_PTR
 
-#define shared_ptr std::shared_ptr
-#define make_shared std::make_shared
+	using std::shared_ptr;
+	using std::make_shared;
 #define move_ptr	std::move
 
 #else
@@ -187,7 +187,7 @@ namespace VeraCrypt
 #endif
 }
 
-#endif // nullptr
+#endif
 
 #define make_shared_auto(typeName,instanceName) shared_ptr <typeName> instanceName (new typeName ())
 

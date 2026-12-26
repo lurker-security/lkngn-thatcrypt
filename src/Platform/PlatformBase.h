@@ -31,7 +31,7 @@ using namespace std;
 #undef nullptr
 #endif
 
-#if !(defined(_MSC_VER) && _MSC_VER >= 1600)
+#if __cplusplus < 201103L && !(defined(_MSC_VER) && _MSC_VER >= 1600)
 #define nullptr 0
 #endif
 
