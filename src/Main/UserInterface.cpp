@@ -1087,7 +1087,7 @@ namespace VeraCrypt
 		ShowWarning (e.mException);
 	}
 
-#if !defined(TC_WINDOWS) && !defined(TC_MACOSX)
+#if !defined(TC_WINDOWS) && !defined(TC_MACOSX) && !defined(TC_NETBSD)
 #ifdef TC_LINUX
 	static bool OpenExplorerWindowUnderWsl (const string &mountPoint)
 	{
@@ -1174,6 +1174,7 @@ const FileManager fileManagers[] = {
 
 	void UserInterface::OpenExplorerWindow (const DirectoryPath &path)
 	{
+#ifndef TC_NETBSD
 		if (path.IsEmpty())
 			return;
 
@@ -1244,6 +1245,7 @@ const FileManager fileManagers[] = {
 
 		ShowWarning(wxT("Unable to find a file manager to open the mounted volume.\n"
 					"Please install xdg-utils or set a default file manager."));
+#endif
 #endif
 	}
 
@@ -1578,9 +1580,13 @@ const FileManager fileManagers[] = {
 					" --random-source, --quick, --size, --volume-type. Note that passing some of the\n"
 					" options may affect security of the volume (see option -p for more information).\n"
 					"\n"
+#ifdef TC_NETBSD
+					" Follow these steps to create a hidden volume.\n"
+#else
 					" Inexperienced users should use the graphical user interface to create a hidden\n"
 					" volume. When using the text user interface, the following procedure must be\n"
 					" followed to create a hidden volume:\n"
+#endif
 					"  1) Create an outer volume with no filesystem and without --quick.\n"
 					"  2) Create a hidden volume within the outer volume.\n"
 					"  3) Mount the outer volume using hidden volume protection.\n"
@@ -1848,8 +1854,12 @@ const FileManager fileManagers[] = {
 					" If max is specified, the new volume will use all available free disk space.\n"
 					"\n"
 					"-t, --text\n"
+#ifdef TC_NETBSD
+					" NetBSD always uses the text interface. You can omit this option.\n"
+#else
 					" Use text user interface. Graphical user interface is used by default if\n"
 					" available. This option must be specified as the first argument.\n"
+#endif
 					"\n"
 					"--token-lib=LIB_PATH\n"
 					" Use specified PKCS #11 security token library.\n"

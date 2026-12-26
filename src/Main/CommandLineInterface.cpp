@@ -73,7 +73,9 @@ namespace VeraCrypt
 #endif
 		parser.AddOption (L"",  L"auto-mount",			_("Auto mount device-hosted/favorite volumes"));
 		parser.AddSwitch (L"",  L"backup-headers",		_("Backup volume headers"));
+#ifndef TC_NETBSD
 		parser.AddSwitch (L"",  L"background-task",		_("Start Background Task"));
+#endif
 		parser.AddSwitch (L"",  L"cache-favorites",		_("Reuse passwords and PIMs during this favorites operation"));
 #ifdef TC_WINDOWS
 		parser.AddSwitch (L"",  L"cache",				_("Cache passwords and keyfiles"));
@@ -89,7 +91,9 @@ namespace VeraCrypt
 #endif
 		parser.AddSwitch (L"",	L"display-password",	_("Display password while typing"));
 		parser.AddOption (L"",	L"encryption",			_("Encryption algorithm"));
+#ifndef TC_NETBSD
 		parser.AddSwitch (L"",	L"explore",				_("Open explorer window for mounted volume"));
+#endif
 		parser.AddSwitch (L"",	L"export-token-keyfile",_("Export keyfile from token"));
 		parser.AddOption (L"",	L"filesystem",			_("Filesystem type"));
 		parser.AddSwitch (L"f", L"force",				_("Force mount/unmount/overwrite"));
@@ -321,8 +325,10 @@ namespace VeraCrypt
 		}
 
 		// Options
+#ifndef TC_NETBSD
 		if (parser.Found (L"background-task"))
 			StartBackgroundTask = true;
+#endif
 		ArgCacheFavorites = parser.Found (L"cache-favorites");
 
 #ifdef TC_WINDOWS
@@ -345,8 +351,12 @@ namespace VeraCrypt
 				throw_err (LangString["UNKNOWN_OPTION"] + L": " + str);
 		}
 
+#ifdef TC_NETBSD
+		Preferences.OpenExplorerWindowAfterMount = false;
+#else
 		if (parser.Found (L"explore"))
 			Preferences.OpenExplorerWindowAfterMount = true;
+#endif
 
 		if (parser.Found (L"filesystem", &str))
 		{

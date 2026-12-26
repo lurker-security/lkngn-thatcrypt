@@ -678,7 +678,11 @@ namespace VeraCrypt
 			layout.reset (new VolumeLayoutV2Normal);
 
 		if (!Preferences.NonInteractive && options->Type == VolumeType::Hidden)
+#ifdef TC_NETBSD
+			ShowInfo (_("\nFollow the hidden volume creation procedure in --help to protect the outer volume."));
+#else
 			ShowInfo (_("\nIMPORTANT: Inexperienced users should use the graphical user interface to create a hidden volume. When using the text interface, the procedure described in the command line help must be followed to create a hidden volume."));
+#endif
 
 		// Volume path
 		if (options->Path.IsEmpty())
