@@ -15,7 +15,7 @@ NAME := Driver
 OBJS :=
 OBJS += FuseService.o
 
-CXXFLAGS += $(VC_FUSE_CFLAGS)
+CXXFLAGS += $(shell $(PKG_CONFIG) $(VC_FUSE_PACKAGE) --cflags)
 CXXFLAGS += -DVC_FUSE_VERSION=$(VC_FUSE_VERSION)
 
 include $(BUILD_INC)/Makefile.inc
