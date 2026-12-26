@@ -1838,6 +1838,9 @@ namespace VeraCrypt
 			}
 		}
 
+#ifdef TC_NETBSD
+		ServePuffs (argv[1]);
+#else
 		static fuse_operations fuse_service_oper;
 
 		fuse_service_oper.access = fuse_service_access;
@@ -1912,6 +1915,7 @@ namespace VeraCrypt
 #else
 		_exit (fuse_main (argc, argv, &fuse_service_oper));
 #endif
+#endif // TC_NETBSD
 	}
 
 	VolumeInfo FuseService::OpenVolumeInfo;

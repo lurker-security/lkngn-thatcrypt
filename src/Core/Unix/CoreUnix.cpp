@@ -684,7 +684,7 @@ namespace VeraCrypt
 #ifdef TC_MACOSX
 			if (!mf.IsAuxiliaryMountCandidate (GetFuseMountDirPrefix(), getuid(), GetRealUserId()))
 #elif defined (TC_NETBSD)
-			if (mf.Owner != 0 || mf.Type != "puffs|perfuse|fuse.veracrypt"
+			if (mf.Owner != 0 || mf.Type != "puffs|thatcrypt"
 				|| string (mf.MountPoint).find ("/tmp/" + GetFuseMountDirPrefix() + "-") != 0)
 #else
 			if (string (mf.MountPoint).find (GetFuseMountDirPrefix()) == string::npos)

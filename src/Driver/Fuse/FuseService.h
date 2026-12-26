@@ -103,6 +103,9 @@ namespace VeraCrypt
 	protected:
 		FuseService ();
 		static void CloseMountedVolume ();
+#ifdef TC_NETBSD
+		static void ServePuffs (const char *path);
+#endif
 		static void OnSignal (int signal);
 
 		static VolumeInfo OpenVolumeInfo;

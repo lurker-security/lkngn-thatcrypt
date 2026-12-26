@@ -435,7 +435,7 @@ ifeq "$(shell uname -s)" "NetBSD"
 	APPNAME := thatcrypt
 	C_CXX_FLAGS += -DTC_UNIX -DTC_BSD -DTC_NETBSD
 	CXXFLAGS += -std=gnu++14
-	LFLAGS += -lutil -Wl,-R$(shell $(PKG_CONFIG) --variable=libdir fuse)
+	LFLAGS += -lutil -lpuffs -Wl,-R$(shell $(PKG_CONFIG) --variable=libdir fuse)
 else
 	PLATFORM := FreeBSD
 	PLATFORM_UNSUPPORTED := 1
